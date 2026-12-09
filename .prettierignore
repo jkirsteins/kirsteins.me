@@ -1,2 +1,5 @@
 _site
 node_modules
+
+# Managed by the task lifecycle
+AGENTS.md

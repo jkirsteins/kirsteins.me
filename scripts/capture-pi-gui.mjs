@@ -384,10 +384,11 @@ async function main() {
         if (isApproval) {
           await c.getByRole("tab", { name: /^Specs/ }).click();
           await page.waitForTimeout(1000);
-          await capture("design-approval", { locators: [c] });
+          await capture("design-approval", { locators: [c], pad: 6 });
           await c.getByRole("button", { name: "Confirm", exact: true }).click();
         } else {
-          if (!taken.has("question-card")) await capture("question-card", { locators: [c] });
+          if (!taken.has("question-card"))
+            await capture("question-card", { locators: [c], pad: 6 });
           await c.getByRole("button").first().click();
         }
         lastActive = Date.now();
@@ -417,9 +418,9 @@ async function main() {
             textOf: sidebar,
             fixedClip: (boxes) => ({
               x0: 0,
-              y0: Math.min(...boxes.map((b) => b.y)) - 16,
+              y0: Math.min(...boxes.map((b) => b.y)) - 4,
               x1: SIDEBAR_WIDTH,
-              y1: Math.max(...boxes.map((b) => b.y + b.height)) + 16,
+              y1: Math.max(...boxes.map((b) => b.y + b.height)) + 12,
             }),
           });
           await capture("hero");
