@@ -391,7 +391,11 @@ async function main() {
         const isApproval = (await c.getByRole("tab").count()) > 0;
         if (isApproval) {
           await c.getByRole("tab", { name: /^Specs/ }).click();
+          await c.getByRole("button", { name: "Expand all", exact: true }).click();
           await page.waitForTimeout(1000);
+          if (!(await c.innerText()).includes("Verified by")) {
+            throw new Error("the design approval card shows no verification command");
+          }
           await capture("design-approval", { locators: [c], pad: 6 });
           await c.getByRole("button", { name: "Confirm", exact: true }).click();
         } else {
