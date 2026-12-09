@@ -47,9 +47,22 @@ function check(ok, label) {
   if (!ok) failed++;
 }
 
-const read = (file) => {
+const readRaw = (file) => {
   const p = path.join(siteDir, file);
   return fs.existsSync(p) ? fs.readFileSync(p, "utf8") : null;
+};
+
+function visibleHtml(html) {
+  let out = html.replace(/<!--[\s\S]*?-->/g, "");
+  for (const tag of ["script", "style", "template"]) {
+    out = out.replace(new RegExp(`<${tag}\\b[^>]*>[\\s\\S]*?<\\/${tag}\\s*>`, "gi"), "");
+  }
+  return out;
+}
+
+const read = (file) => {
+  const raw = readRaw(file);
+  return raw === null ? null : visibleHtml(raw);
 };
 
 function decode(text) {
@@ -78,6 +91,23 @@ const attr = (tag, name) => {
   return m ? decode(m[1]) : null;
 };
 
+function selfCheck() {
+  const fixture =
+    '<!-- <h3>Maintain</h3> --><h3>Plan</h3><!--\n<link rel="stylesheet" href="/css/pi-gui.css">\n--><!-- <img src="/img/pi-gui/workers.webp" alt="x"> --><ul><!-- <li><a href="/en/pi-gui/">pi-gui</a> - x</li> --></ul><template><h2>Hidden</h2></template>';
+  const out = visibleHtml(fixture);
+  const problems = [];
+  if (JSON.stringify(headings(out)) !== JSON.stringify(["Plan"])) problems.push("headings");
+  if (tags(out, "link").length) problems.push("link tags");
+  if (tags(out, "img").length) problems.push("img tags");
+  if ([...out.matchAll(/<li>([\s\S]*?)<\/li>/g)].length) problems.push("list items");
+  if (problems.length) {
+    console.log(`  \u2717 self-check: visibleHtml left ${problems.join(", ")}`);
+    process.exit(1);
+  }
+}
+
+selfCheck();
+
 const pages = { content, layout, images, home };
 
 function content() {
@@ -100,7 +130,7 @@ function content() {
   ]) {
     check(hrefs.includes(url), `links to ${url}`);
   }
-  check(!html.includes("\u2014"), "contains no U+2014 character");
+  check(!readRaw("en/pi-gui/index.html").includes("\u2014"), "contains no U+2014 character");
 }
 
 function layout() {
@@ -116,15 +146,19 @@ function layout() {
   if (page !== null) {
     check(hasLayoutAttr(page), 'pi-gui page body has data-layout="pi-gui"');
     check(hasLink(page, "/css/pi-gui.css"), "pi-gui page links /css/pi-gui.css");
-    check(!hasLink(page, "/css/style.css"), "pi-gui page does not link /css/style.css");
+    check(
+      !hasLink(readRaw("en/pi-gui/index.html"), "/css/style.css"),
+      "pi-gui page does not link /css/style.css",
+    );
   }
   for (const lang of ["en", "lv", "fr"]) {
     const html = read(`${lang}/index.html`);
     check(html !== null, `_site/${lang}/index.html exists`);
     if (html === null) continue;
     check(hasLink(html, "/css/style.css"), `${lang} home links /css/style.css`);
-    check(!hasLink(html, "/css/pi-gui.css"), `${lang} home does not link /css/pi-gui.css`);
-    check(!hasLayoutAttr(html) && !html.includes("data-layout"), `${lang} home has no data-layout`);
+    const rawHome = readRaw(`${lang}/index.html`);
+    check(!hasLink(rawHome, "/css/pi-gui.css"), `${lang} home does not link /css/pi-gui.css`);
+    check(!rawHome.includes("data-layout"), `${lang} home has no data-layout`);
   }
 }
 
