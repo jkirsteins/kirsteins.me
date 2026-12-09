@@ -37,7 +37,7 @@ No scenario text changes. Every fix makes an existing check stricter or makes th
 
 Run the tasks in order. 7.5 runs after 7.2 to 7.4 and 7.6, because it re-captures with the fixed script.
 
-- [ ] 7.1 Page checks ignore markup that does not render (finding 1). In `test/pi-gui-page.test.js`:
+- [x] 7.1 Page checks ignore markup that does not render (finding 1). In `test/pi-gui-page.test.js`:
   - Add `function visibleHtml(html)`. It returns `html` with every `<!-- ... -->` comment removed (non-greedy, across lines: `/<!--[\s\S]*?-->/g`), then every `<script ...>...</script>`, `<style ...>...</style>` and `<template ...>...</template>` element removed with its content (same non-greedy, case-insensitive pattern per tag name).
   - Split `read(file)` into `readRaw(file)` (the file as it is, or `null`) and `read(file)`, which returns `visibleHtml(readRaw(file))` (or `null`).
   - Use `read` for every check that requires something to be present: `lang`, the `h1`, stage and feature headings, links in `content`; the `data-layout` marker and the `/css/pi-gui.css` link on the pi-gui page and the `/css/style.css` link on the home pages in `layout`; the image list in `images`; the list items in `home`.
@@ -46,7 +46,7 @@ Run the tasks in order. 7.5 runs after 7.2 to 7.4 and 7.6, because it re-capture
   - Why it fails before the fix: today the fixture yields the headings `Maintain`, `Plan` and `Hidden`, and the commented link, image and list item are all found.
   - Verify: `node test/pi-gui-page.test.js` exits 0. In a scratch copy of the repository, wrap the Maintain `h3` in `src/en/pi-gui/index.njk` in an HTML comment: `node test/pi-gui-page.test.js content` exits 1. Do the same for the `pi-gui.css` link in the layout (`layout` exits 1), the `workers.webp` shot call (`images` exits 1) and the French home list item (`home` exits 1).
 
-- [ ] 7.2 `webpSize` rejects incomplete WebP files (finding 2). In `scripts/webp-size.js`, before reading any size:
+- [x] 7.2 `webpSize` rejects incomplete WebP files (finding 2). In `scripts/webp-size.js`, before reading any size:
   - Require `buffer.length >= 20`, `RIFF` at 0 and `WEBP` at 8. Otherwise throw `not a WebP file`.
   - Require `buffer.readUInt32LE(4) + 8 === buffer.length`. Otherwise throw `truncated or padded WebP file`.
   - Walk the chunks from offset 12: read the 4-byte tag and the 4-byte little-endian size; the chunk takes `8 + size + (size % 2)` bytes. Throw `truncated WebP chunk "<tag>"` when a chunk runs past the end. The walk must end exactly at `buffer.length`.
