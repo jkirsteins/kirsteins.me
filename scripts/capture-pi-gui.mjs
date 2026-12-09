@@ -59,7 +59,7 @@ function checkPrerequisites() {
   if (!fs.existsSync(path.join(dir, "node_modules/playwright"))) {
     fail(`${dir}/node_modules/playwright not found. Run "pnpm install" in the pi-gui checkout.`);
   }
-  for (const cmd of ["pnpm", "git", "openspec", "backlog", "cwebp", "claude"]) {
+  for (const cmd of ["pnpm", "git", "openspec", "backlog", "cwebp", "dwebp", "claude"]) {
     if (spawnSync("which", [cmd], { stdio: "ignore" }).status !== 0) {
       fail(`the command "${cmd}" is not on PATH.`);
     }

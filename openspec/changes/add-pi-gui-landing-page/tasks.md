@@ -98,6 +98,7 @@ Review of head 41c9697. Three BLOCKING findings: all three accepted. This is the
 No scenario text changes. 8.1 and 8.2 make the existing checks stricter. 8.3 changes copy that no check asserts. No new capture run is needed: the seven committed images all decode with `dwebp` and match their recorded sizes, and the `design-approval.webp` alt text stays true for the current image.
 
 New requirements on the setup:
+
 - `parse5` becomes a dev dependency (8.1). This is the first npm dependency the change adds. The proposal's Impact is updated to say so.
 - `npm test` now needs the `dwebp` command, from the same libwebp package as `cwebp` (8.2). It is installed on this machine (libwebp 1.6.0). CI runs no tests, so deploys are not affected.
 
@@ -118,7 +119,7 @@ New requirements on the setup:
   - Why it fails before the fix: the round 1 `visibleHtml` with the regex heading match finds `B` (the nested template), `C`, `D`, `E` and `F` in this fixture.
   - Verify: `node test/pi-gui-page.test.js` exits 0. In a scratch copy, replace the Maintain heading in `src/en/pi-gui/index.njk` with `<template><template></template><h3>Maintain</h3></template>`: `node test/pi-gui-page.test.js content` exits 1. Wrapping it in `<div hidden>` also exits 1.
 
-- [ ] 8.2 The image check decodes every image (finding 2). A structural header check cannot prove that the image data decodes, so `dwebp` decodes each file.
+- [x] 8.2 The image check decodes every image (finding 2). A structural header check cannot prove that the image data decodes, so `dwebp` decodes each file.
   - In `test/pi-gui-images.test.js`, first run `spawnSync("dwebp", ["-version"])`. When it fails to start, print `dwebp not found. Install libwebp (macOS: brew install webp).` and exit 1.
   - For each of the seven files, after `webpSize`, run `spawnSync("dwebp", ["-quiet", file, "-pam", "-o", pam])`, where `pam` is `<name>.pam` in a folder made with `fs.mkdtempSync(path.join(os.tmpdir(), "pi-gui-images-"))`. Then check:
     - The exit status is 0. Otherwise fail with `<name>: dwebp could not decode it`.
