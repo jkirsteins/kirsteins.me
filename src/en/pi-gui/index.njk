@@ -27,7 +27,7 @@ eleventyComputed:
   <div class="wrap prose">
     <h2>Code Is No Longer the Bottleneck</h2>
     <p>Agents now write code faster than a team can plan, review, test and ship it. Anthropic's playbook <a href="{{ playbook }}">The AI-native SDLC</a> says the bottleneck moves to the stages around the build, so the controls have to keep pace with the agents while humans stay in the loop.</p>
-    <p>{{ piGui.name }} builds those controls into the app. A task moves forward one stage at a time, each step through a gate, and you approve what needs a person. In a Spec task, the contract is an OpenSpec change committed next to the code, so the pull request carries the intent, the checks and the code together.</p>
+    <p>{{ piGui.name }} builds those controls into the app. A task moves forward one stage at a time and cannot skip one. From design on, every step forward passes a gate, and you approve what needs a person. In a Spec task, the contract is an OpenSpec change committed next to the code, so the pull request carries the intent, the checks and the code together.</p>
   </div>
 </section>
 
@@ -85,7 +85,7 @@ eleventyComputed:
       <article class="feature">
         <div class="feature__text">
           <h3>You Approve the Contract</h3>
-          <p>Moving to build shows the design as a card, with tabs for the proposal, the specs and the design. Expand a scenario to see the command that verifies it. Nothing is built until you confirm.</p>
+          <p>Moving to build shows the design as a card, with a tab for the proposal and one for the specs, plus a tab for the design document when the change has one. Expand a scenario to see the command that verifies it. Nothing is built until you confirm.</p>
         </div>
         {{ shot("design-approval.webp", "The design approval card with a tab for the proposal and a tab for the specs. The specs tab shows a scenario and the command that verifies it.") }}
       </article>
