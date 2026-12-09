@@ -1,6 +1,7 @@
 const { execSync } = require("child_process");
 const fs = require("fs");
 const path = require("path");
+const { parse } = require("parse5");
 const { webpSize } = require("../scripts/webp-size.js");
 
 const root = path.resolve(__dirname, "..");
@@ -52,56 +53,53 @@ const readRaw = (file) => {
   return fs.existsSync(p) ? fs.readFileSync(p, "utf8") : null;
 };
 
-function visibleHtml(html) {
-  let out = html.replace(/<!--[\s\S]*?-->/g, "");
-  for (const tag of ["script", "style", "template"]) {
-    out = out.replace(new RegExp(`<${tag}\\b[^>]*>[\\s\\S]*?<\\/${tag}\\s*>`, "gi"), "");
-  }
+function renderedElements(root) {
+  const out = [];
+  const walk = (node) => {
+    for (const child of node.childNodes || []) {
+      if (child.nodeName === "#comment") continue;
+      if (child.attrs && child.attrs.some((a) => a.name === "hidden")) continue;
+      if (child.tagName) out.push(child);
+      walk(child);
+    }
+  };
+  walk(root);
   return out;
 }
 
-const read = (file) => {
+function textOf(node) {
+  const parts = [];
+  const walk = (n) => {
+    for (const child of n.childNodes || []) {
+      if (child.nodeName === "#text") parts.push(child.value);
+      else walk(child);
+    }
+  };
+  walk(node);
+  return parts.join("").trim();
+}
+
+const attrOf = (el, name) => el.attrs.find((a) => a.name === name)?.value ?? null;
+
+function readDom(file) {
   const raw = readRaw(file);
-  return raw === null ? null : visibleHtml(raw);
-};
-
-function decode(text) {
-  return text
-    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&amp;/g, "&");
+  return raw === null ? null : renderedElements(parse(raw));
 }
 
-const stripTags = (html) => decode(html.replace(/<[^>]*>/g, "")).trim();
-
-function headings(html) {
-  return [...html.matchAll(/<h[1-3][^>]*>([\s\S]*?)<\/h[1-3]>/g)].map((m) => stripTags(m[1]));
-}
-
-function tags(html, name) {
-  return [...html.matchAll(new RegExp(`<${name}\\b[^>]*>`, "g"))].map((m) => m[0]);
-}
-
-const attr = (tag, name) => {
-  const m = tag.match(new RegExp(`\\s${name}="([^"]*)"`));
-  return m ? decode(m[1]) : null;
-};
+const byTag = (els, ...names) => els.filter((el) => names.includes(el.tagName));
 
 function selfCheck() {
   const fixture =
-    '<!-- <h3>Maintain</h3> --><h3>Plan</h3><!--\n<link rel="stylesheet" href="/css/pi-gui.css">\n--><!-- <img src="/img/pi-gui/workers.webp" alt="x"> --><ul><!-- <li><a href="/en/pi-gui/">pi-gui</a> - x</li> --></ul><template><h2>Hidden</h2></template>';
-  const out = visibleHtml(fixture);
+    '<!-- <h3>A</h3> --><template><template></template><h3>B</h3></template><textarea><h3>C</h3></textarea><p title="<h3>D</h3>"></p><div hidden><h3>E</h3></div><noscript><h3>F</h3></noscript><script>"<h3>G</h3>"</script><h3>Plan &amp; Build</h3><!-- <link rel="stylesheet" href="/css/pi-gui.css"> --><template><img src="/img/pi-gui/workers.webp" alt="x"></template><ul><!-- <li><a href="/en/pi-gui/">pi-gui</a> - x</li> --></ul>';
+  const els = renderedElements(parse(fixture));
   const problems = [];
-  if (JSON.stringify(headings(out)) !== JSON.stringify(["Plan"])) problems.push("headings");
-  if (tags(out, "link").length) problems.push("link tags");
-  if (tags(out, "img").length) problems.push("img tags");
-  if ([...out.matchAll(/<li>([\s\S]*?)<\/li>/g)].length) problems.push("list items");
+  const heads = byTag(els, "h1", "h2", "h3").map(textOf);
+  if (JSON.stringify(heads) !== JSON.stringify(["Plan & Build"])) problems.push("headings");
+  if (byTag(els, "link").length) problems.push("link elements");
+  if (byTag(els, "img").length) problems.push("img elements");
+  if (byTag(els, "li").length) problems.push("li elements");
   if (problems.length) {
-    console.log(`  \u2717 self-check: visibleHtml left ${problems.join(", ")}`);
+    console.log(`  ✗ self-check: rendered elements wrong: ${problems.join(", ")}`);
     process.exit(1);
   }
 }
@@ -112,16 +110,17 @@ const pages = { content, layout, images, home };
 
 function content() {
   console.log("content:");
-  const html = read("en/pi-gui/index.html");
-  check(html !== null, "_site/en/pi-gui/index.html exists");
-  if (html === null) return;
-  check(/<html[^>]*\slang="en"/.test(html), 'has lang="en"');
-  const h1s = [...html.matchAll(/<h1[^>]*>([\s\S]*?)<\/h1>/g)].map((m) => stripTags(m[1]));
+  const els = readDom("en/pi-gui/index.html");
+  check(els !== null, "_site/en/pi-gui/index.html exists");
+  if (els === null) return;
+  const htmlEl = byTag(els, "html")[0];
+  check(htmlEl && attrOf(htmlEl, "lang") === "en", 'has lang="en"');
+  const h1s = byTag(els, "h1").map(textOf);
   check(h1s.length === 1 && h1s[0] === piGui.name, `one h1 reading "${piGui.name}"`);
-  const heads = headings(html);
+  const heads = byTag(els, "h1", "h2", "h3").map(textOf);
   for (const stage of STAGES) check(heads.includes(stage), `heading for stage ${stage}`);
   for (const feature of FEATURES) check(heads.includes(feature), `heading "${feature}"`);
-  const hrefs = tags(html, "a").map((t) => attr(t, "href"));
+  const hrefs = byTag(els, "a").map((a) => attrOf(a, "href"));
   for (const url of [
     PLAYBOOK,
     "https://github.com/minghinmatthewlam/pi-gui",
@@ -135,55 +134,56 @@ function content() {
 
 function layout() {
   console.log("layout:");
-  const css = read("css/pi-gui.css");
+  const css = readRaw("css/pi-gui.css");
   check(css !== null && css.trim().length > 0, "_site/css/pi-gui.css exists and is not empty");
-  const hasLink = (html, href) => tags(html, "link").some((t) => attr(t, "href") === href);
-  const hasLayoutAttr = (html) =>
-    tags(html, "body").some((t) => attr(t, "data-layout") === "pi-gui");
+  const hasStylesheet = (els, href) =>
+    byTag(els, "link").some((l) => attrOf(l, "rel") === "stylesheet" && attrOf(l, "href") === href);
+  const hasLayoutAttr = (els) =>
+    byTag(els, "body").some((b) => attrOf(b, "data-layout") === "pi-gui");
 
-  const page = read("en/pi-gui/index.html");
+  const page = readDom("en/pi-gui/index.html");
   check(page !== null, "_site/en/pi-gui/index.html exists");
   if (page !== null) {
     check(hasLayoutAttr(page), 'pi-gui page body has data-layout="pi-gui"');
-    check(hasLink(page, "/css/pi-gui.css"), "pi-gui page links /css/pi-gui.css");
+    check(hasStylesheet(page, "/css/pi-gui.css"), "pi-gui page links /css/pi-gui.css");
     check(
-      !hasLink(readRaw("en/pi-gui/index.html"), "/css/style.css"),
+      !readRaw("en/pi-gui/index.html").includes("/css/style.css"),
       "pi-gui page does not link /css/style.css",
     );
   }
   for (const lang of ["en", "lv", "fr"]) {
-    const html = read(`${lang}/index.html`);
-    check(html !== null, `_site/${lang}/index.html exists`);
-    if (html === null) continue;
-    check(hasLink(html, "/css/style.css"), `${lang} home links /css/style.css`);
+    const els = readDom(`${lang}/index.html`);
+    check(els !== null, `_site/${lang}/index.html exists`);
+    if (els === null) continue;
+    check(hasStylesheet(els, "/css/style.css"), `${lang} home links /css/style.css`);
     const rawHome = readRaw(`${lang}/index.html`);
-    check(!hasLink(rawHome, "/css/pi-gui.css"), `${lang} home does not link /css/pi-gui.css`);
+    check(!rawHome.includes("/css/pi-gui.css"), `${lang} home does not link /css/pi-gui.css`);
     check(!rawHome.includes("data-layout"), `${lang} home has no data-layout`);
   }
 }
 
 function images() {
   console.log("images:");
-  const html = read("en/pi-gui/index.html");
-  check(html !== null, "_site/en/pi-gui/index.html exists");
-  if (html === null) return;
-  const imgs = tags(html, "img");
-  const files = imgs.map((t) => path.basename(attr(t, "src") || ""));
+  const els = readDom("en/pi-gui/index.html");
+  check(els !== null, "_site/en/pi-gui/index.html exists");
+  if (els === null) return;
+  const imgs = byTag(els, "img");
+  const files = imgs.map((img) => path.basename(attrOf(img, "src") || ""));
   check(
     imgs.length === IMAGES.length && IMAGES.every((f) => files.includes(f)),
     `page has exactly the seven images (found: ${files.join(", ") || "none"})`,
   );
-  for (const tag of imgs) {
-    const src = attr(tag, "src") || "";
+  for (const img of imgs) {
+    const src = attrOf(img, "src") || "";
     const name = path.basename(src);
     const file = path.join(siteDir, src);
     const exists = src.startsWith("/img/pi-gui/") && fs.existsSync(file);
     check(exists, `${name}: src points to an existing file`);
-    check((attr(tag, "alt") || "").trim().length > 0, `${name}: alt is not empty`);
+    check((attrOf(img, "alt") || "").trim().length > 0, `${name}: alt is not empty`);
     if (!exists) continue;
     const { width, height } = webpSize(fs.readFileSync(file));
     check(
-      Number(attr(tag, "width")) === width / 2 && Number(attr(tag, "height")) === height / 2,
+      Number(attrOf(img, "width")) === width / 2 && Number(attrOf(img, "height")) === height / 2,
       `${name}: shown at ${width / 2}x${height / 2}, half of ${width}x${height}`,
     );
   }
@@ -198,26 +198,23 @@ function images() {
 function home() {
   console.log("home:");
   for (const lang of ["en", "lv", "fr"]) {
-    const html = read(`${lang}/index.html`);
-    check(html !== null, `_site/${lang}/index.html exists`);
-    if (html === null) continue;
+    const els = readDom(`${lang}/index.html`);
+    check(els !== null, `_site/${lang}/index.html exists`);
+    if (els === null) continue;
     const strings = JSON.parse(
       fs.readFileSync(path.join(root, `src/_data/i18n/${lang}.json`), "utf8"),
     );
     const description = strings.pigui_description;
     check(Boolean(description), `${lang}.json has pigui_description`);
-    const items = [...html.matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => m[1]);
-    const ok = items.some((item) => {
-      const link = [...item.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)].find(
-        (m) => attr(`<a${m[1]}>`, "href") === "/en/pi-gui/",
-      );
-      return (
-        link &&
-        stripTags(link[2]) === piGui.name &&
-        Boolean(description) &&
-        stripTags(item).includes(description)
-      );
-    });
+    const ok = byTag(els, "li").some((li) =>
+      byTag(renderedElements(li), "a").some(
+        (a) =>
+          attrOf(a, "href") === "/en/pi-gui/" &&
+          textOf(a) === piGui.name &&
+          Boolean(description) &&
+          textOf(li).includes(description),
+      ),
+    );
     check(
       ok,
       `${lang} home lists a link to /en/pi-gui/ named "${piGui.name}" with its description`,

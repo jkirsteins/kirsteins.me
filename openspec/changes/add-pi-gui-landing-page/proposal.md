@@ -33,5 +33,5 @@ None. The repository has no specs yet.
 - Lifecycle setup files: `AGENTS.md` gains the OpenSpec section, and `CLAUDE.md` becomes a symlink to `AGENTS.md`. Both come from commit ed67167 "chore: set up OpenSpec and agent instructions", which set up OpenSpec on the primary checkout's `main` but was never pushed. This branch is based on it, so they ride in this pull request together with the `openspec/` folder the change lives in.
 - `scripts/no-emdash.js`: two comments that held a literal em dash now say `U+2014`, so the em-dash check over `scripts` passes. The script's behaviour does not change.
 - `.prettierignore`: adds `AGENTS.md`. The task lifecycle manages that file, and its lifecycle block does not match Prettier's format, so `npx prettier --check .` would fail on it.
-- No new npm dependencies. The capture script uses Playwright and Electron from the pi-gui checkout it captures.
+- One new dev dependency, `parse5` (7.x), so the page test reads HTML the way a browser parses it. `npm test` also needs the `dwebp` command (libwebp, the package that provides `cwebp`) to decode the screenshots. The capture script uses Playwright and Electron from the pi-gui checkout it captures.
 - Merging to `main` publishes the page. The user merges only after the fork is renamed.

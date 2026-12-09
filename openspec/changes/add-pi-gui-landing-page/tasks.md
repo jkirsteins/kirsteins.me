@@ -90,3 +90,49 @@ Run the tasks in order. 7.5 runs after 7.2 to 7.4 and 7.6, because it re-capture
   - "Each Role Runs on Its Own Model" text: `The lead talks to you and delegates. The designer writes the contract, the implementer builds on a cheaper model, and the reviewer runs on an OpenAI model when you are signed in to ChatGPT, falling back to Claude Opus otherwise. Each worker is a thread named by its role, and the sidebar shows the task's stage and each worker's model vendor.`
   - "Try It" first paragraph: `There is no packaged release yet. Build it from source on macOS. You need Node 22.19 or newer, pnpm, a signed-in Claude Code, and the openspec and gh command line tools. To have the reviewer run on an OpenAI model, also sign in to "OpenAI (ChatGPT subscription)" under Settings > Providers.`
   - Verify: `node test/pi-gui-page.test.js content` exits 0, `grep -c "runs every change" src/en/pi-gui/index.njk` prints 0, `grep -c "Each stage ends with an artifact in git" src/en/pi-gui/index.njk` prints 0, and `grep -c "a second model checks" src/en/pi-gui/index.njk` prints 0.
+
+## Review fix round 2
+
+Review of head 41c9697. Three BLOCKING findings: all three accepted. This is the last allowed round, so each fix closes the whole class of problem, not only the reported case.
+
+No scenario text changes. 8.1 and 8.2 make the existing checks stricter. 8.3 changes copy that no check asserts. No new capture run is needed: the seven committed images all decode with `dwebp` and match their recorded sizes, and the `design-approval.webp` alt text stays true for the current image.
+
+New requirements on the setup:
+- `parse5` becomes a dev dependency (8.1). This is the first npm dependency the change adds. The proposal's Impact is updated to say so.
+- `npm test` now needs the `dwebp` command, from the same libwebp package as `cwebp` (8.2). It is installed on this machine (libwebp 1.6.0). CI runs no tests, so deploys are not affected.
+
+- [x] 8.1 The page checks read the HTML the way a browser parses it (finding 1). The regex stripping in round 1 cannot match nesting, and regexes also miss `<textarea>` content, attribute values and the `hidden` attribute.
+  - Run `npm install --save-dev parse5@^7.3.0`. Stay on 7.x: 8.x ships only ES modules, and the test files are CommonJS. Spike (designer, 2026-12-09): `parse5@7.3.0` exports a `require` build, is MIT, and its only dependency `entities@6.0.1` is already in `package-lock.json`.
+  - In `test/pi-gui-page.test.js`, delete `visibleHtml`, `read`, `decode`, `stripTags`, `headings`, `tags` and `attr`. Keep `readRaw`. Add these functions:
+    - `renderedElements(root)`: walk `childNodes` from `root` depth first. Skip `#comment` nodes. Skip any element that has a `hidden` attribute, together with its subtree. Return every other element node in document order. parse5 keeps `<template>` content in `node.content`, not in `childNodes`, so the walk never reaches it. The content of `script`, `style`, `noscript`, `textarea` and `title` is a text node, so no element is found in it.
+    - `textOf(node)`: join the values of the `#text` nodes under `node`, reached by the same walk, then `trim()`.
+    - `attrOf(el, name)`: `el.attrs.find((a) => a.name === name)?.value ?? null`. parse5 already decodes entities.
+    - `readDom(file)`: `null` when the file is missing, otherwise `renderedElements(parse(readRaw(file)))`, using `const { parse } = require("parse5")`.
+  - Every presence check uses `readDom` and filters by `tagName`:
+    - `content`: `lang` comes from the `html` element. Use the `h1` elements, the `h1`, `h2` and `h3` texts, and the `href` of the `a` elements.
+    - `layout`: `data-layout` on the `body` element, and `href` on `link` elements whose `rel` is `stylesheet`.
+    - `images`: the `img` elements.
+    - `home`: the `li` elements. For each one, run `renderedElements(li)` to find its `a` elements. Compare the link text with `textOf(a)` and the description with `textOf(li)`.
+  - Every absence check uses the raw file and plain substring tests. Substring tests are stricter than the current regex, which misses single-quoted attributes. The checks: the pi-gui page has no U+2014 character and no `/css/style.css`; each home page has no `/css/pi-gui.css` and no `data-layout`.
+  - Replace the `selfCheck` fixture with this string: `<!-- <h3>A</h3> --><template><template></template><h3>B</h3></template><textarea><h3>C</h3></textarea><p title="<h3>D</h3>"></p><div hidden><h3>E</h3></div><noscript><h3>F</h3></noscript><script>"<h3>G</h3>"</script><h3>Plan &amp; Build</h3><!-- <link rel="stylesheet" href="/css/pi-gui.css"> --><template><img src="/img/pi-gui/workers.webp" alt="x"></template><ul><!-- <li><a href="/en/pi-gui/">pi-gui</a> - x</li> --></ul>`. Parse it with `renderedElements(parse(fixture))`. The `h1` to `h3` texts must equal `["Plan & Build"]`, and there must be no `link`, no `img` and no `li` element. On a mismatch, print `✗ self-check: <what>` and exit 1. The self-check runs before any section, as today.
+  - Why it fails before the fix: the round 1 `visibleHtml` with the regex heading match finds `B` (the nested template), `C`, `D`, `E` and `F` in this fixture.
+  - Verify: `node test/pi-gui-page.test.js` exits 0. In a scratch copy, replace the Maintain heading in `src/en/pi-gui/index.njk` with `<template><template></template><h3>Maintain</h3></template>`: `node test/pi-gui-page.test.js content` exits 1. Wrapping it in `<div hidden>` also exits 1.
+
+- [ ] 8.2 The image check decodes every image (finding 2). A structural header check cannot prove that the image data decodes, so `dwebp` decodes each file.
+  - In `test/pi-gui-images.test.js`, first run `spawnSync("dwebp", ["-version"])`. When it fails to start, print `dwebp not found. Install libwebp (macOS: brew install webp).` and exit 1.
+  - For each of the seven files, after `webpSize`, run `spawnSync("dwebp", ["-quiet", file, "-pam", "-o", pam])`, where `pam` is `<name>.pam` in a folder made with `fs.mkdtempSync(path.join(os.tmpdir(), "pi-gui-images-"))`. Then check:
+    - The exit status is 0. Otherwise fail with `<name>: dwebp could not decode it`.
+    - The PAM header is lines up to `ENDHDR`, starting with `P7` and holding `WIDTH <w>`, `HEIGHT <h>` and `DEPTH <d>`. `WIDTH` and `HEIGHT` equal the `webpSize` result, and the PAM file holds at least header length + `w * h * d` bytes. Otherwise fail with `<name>: decoded size differs`.
+  - Delete the temporary folder at the end.
+  - Keep the `webpSize` structure checks and `test/webp-size.test.js` as they are. The page still takes its image sizes from `webpSize`, so the Eleventy build does not need `dwebp`.
+  - In `scripts/capture-pi-gui.mjs`, add `dwebp` to the commands the prerequisite check requires, so a missing decoder fails before any model run.
+  - In `README.md`, add `dwebp` to the capture prerequisites, and add one line under Test: `npm test` needs `dwebp` (libwebp).
+  - Why it fails before the fix: the reviewer's forged files (the first 30 bytes, with RIFF size 22 and VP8 chunk size 10) pass today. `dwebp` rejects them with `BITSTREAM_ERROR` (the designer reproduced this on 2026-12-09).
+  - Verify: `node test/pi-gui-images.test.js` exits 0 on the committed images. On a folder of the forged files, made with the reviewer's recipe, it exits 1. On a folder of 30-byte copies it exits 1.
+
+- [ ] 8.3 The page copy makes no unconditional claim that holds only sometimes (finding 3). The fork's `plugins/lifecycle/src/ask.ts` (`designTabs`) adds the Design tab only for a non-blank `design.md`. The designer also checked every other unconditional claim on the page against the fork. One more is false: `extensions/lifecycle.ts` runs gates only for moves into build, pr, review, monitor and done, so moving from discuss to design passes no gate. In `src/en/pi-gui/index.njk`, replace these two texts word for word:
+  - The second paragraph under "Code Is No Longer the Bottleneck": `{{ piGui.name }} builds those controls into the app. A task moves forward one stage at a time and cannot skip one. From design on, every step forward passes a gate, and you approve what needs a person. In a Spec task, the contract is an OpenSpec change committed next to the code, so the pull request carries the intent, the checks and the code together.`
+  - The "You Approve the Contract" text: `Moving to build shows the design as a card, with a tab for the proposal and one for the specs, plus a tab for the design document when the change has one. Expand a scenario to see the command that verifies it. Nothing is built until you confirm.`
+  - Verify: `node test/pi-gui-page.test.js content` exits 0, and `grep -c "each step through a gate" src/en/pi-gui/index.njk` and `grep -c "with tabs for the proposal, the specs and the design" src/en/pi-gui/index.njk` each print 0.
+
+- [ ] 8.4 Run `npm test` (exits 0) and `npx prettier --check .` (exits 0). Commit and push.
