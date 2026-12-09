@@ -7,11 +7,14 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { findPersonalText, personalIdentity } from "./personal-text.mjs";
+import { withoutGitEnv } from "./capture-env.mjs";
+import { collectText, findPersonalText, personalIdentity } from "./personal-text.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..");
 const { webpSize } = createRequire(import.meta.url)("./webp-size.js");
+
+const BASE_ENV = withoutGitEnv(process.env);
 
 const SHOTS = [
   "hero",
@@ -78,7 +81,7 @@ function run(cmd, args, cwd, env) {
   try {
     return execFileSync(cmd, args, {
       cwd,
-      env: env ?? process.env,
+      env: env ?? BASE_ENV,
       stdio: "pipe",
       encoding: "utf8",
     });
@@ -92,7 +95,7 @@ function createDemoProject(runDir) {
   fs.mkdirSync(path.join(demo, "src"), { recursive: true });
   fs.mkdirSync(path.join(demo, "test"), { recursive: true });
   const identity = {
-    ...process.env,
+    ...BASE_ENV,
     GIT_AUTHOR_NAME: "Demo",
     GIT_COMMITTER_NAME: "Demo",
     GIT_AUTHOR_EMAIL: "demo@example.com",
@@ -167,7 +170,7 @@ function createDemoProject(runDir) {
 }
 
 function buildEnv(runDir, demo) {
-  const env = { ...process.env };
+  const env = { ...BASE_ENV };
   for (const key of Object.keys(env)) {
     if (key.startsWith("PI_") || key.startsWith("CLAUDE_") || key.endsWith("_API_KEY"))
       delete env[key];
@@ -240,27 +243,32 @@ async function main() {
     const dpr = await page.evaluate(() => window.devicePixelRatio);
     if (dpr !== 2) throw new Error(`devicePixelRatio is ${dpr}, expected 2`);
 
+    const windowText = () => page.evaluate(`(${collectText.toString()})(document.documentElement)`);
+    const probe = await page.evaluate(`(() => {
+      const collect = ${collectText.toString()};
+      const div = document.createElement("div");
+      div.innerHTML = '<span>alpha</span><textarea placeholder="beta"></textarea><input title="gamma">';
+      div.querySelector("textarea").value = "delta";
+      return collect(div);
+    })()`);
+    if (!["alpha", "beta", "gamma", "delta"].every((w) => probe.includes(w))) {
+      throw new Error("the personal-text collector missed rendered text");
+    }
+
     const taken = new Set();
     const viewport = () => page.evaluate(() => ({ w: window.innerWidth, h: window.innerHeight }));
 
     // Captures a clip around the given locators (or the whole window) after the personal-text check.
-    async function capture(name, { locators = [], pad = 16, fixedClip, textOf } = {}) {
-      const texts = [];
+    async function capture(name, { locators = [], pad = 16, fixedClip } = {}) {
       const boxes = [];
       for (const loc of locators) {
-        texts.push(await loc.innerText());
         const box = await loc.boundingBox();
         if (!box) throw new Error(`${name}: an element to capture has no box`);
         boxes.push(box);
       }
-      if (textOf) texts.push(await textOf.innerText());
-      if (locators.length === 0 && !textOf)
-        texts.push(await page.evaluate(() => document.body.innerText));
-      const found = findPersonalText(texts.join("\n"), identity);
+      const found = findPersonalText(await windowText(), identity);
       if (found.length > 0)
-        throw new Error(
-          `${name}: the captured area holds personal text (${found.length} value(s))`,
-        );
+        throw new Error(`${name}: the window holds personal text (${found.length} value(s))`);
 
       const vp = await viewport();
       let x0 = 0;
@@ -412,10 +420,8 @@ async function main() {
         ) {
           await page.mouse.move(900, 450);
           await page.waitForTimeout(3000);
-          const sidebar = page.locator(".sidebar");
           await capture("workers", {
             locators: [leadRow.first(), ...(await workerRows.all())],
-            textOf: sidebar,
             fixedClip: (boxes) => ({
               x0: 0,
               y0: Math.min(...boxes.map((b) => b.y)) - 4,

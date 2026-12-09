@@ -1,5 +1,10 @@
 import assert from "node:assert/strict";
-import { findPersonalText, personalIdentity } from "../scripts/personal-text.mjs";
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { withoutGitEnv } from "../scripts/capture-env.mjs";
+import { collectText, findPersonalText, personalIdentity } from "../scripts/personal-text.mjs";
 
 const identity = {
   login: "alice",
@@ -29,6 +34,49 @@ for (const [label, text, id, expected] of cases) {
     console.error(`  ✗ ${label}: ${err.message}`);
     failed++;
   }
+}
+
+{
+  const label = "collectText reads values, placeholders and shadow roots";
+  const textarea = { value: "alice@example.com", getAttribute: () => null };
+  const input = { getAttribute: (n) => (n === "placeholder" ? "/Users/alice" : null) };
+  const host = {
+    getAttribute: () => null,
+    shadowRoot: { textContent: "Alice Example", querySelectorAll: () => [] },
+  };
+  const root = { textContent: "tidy-cart", querySelectorAll: () => [textarea, input, host] };
+  const found = findPersonalText(collectText(root), identity);
+  const ok = ["alice@example.com", "/Users/alice", "Alice Example"].every((v) => found.includes(v));
+  console.log(`  ${ok ? "✓" : "✗"} ${label}`);
+  if (!ok) failed++;
+}
+
+{
+  const label = "withoutGitEnv keeps git writes in the demo";
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), "pi-gui-env-"));
+  const other = path.join(base, "other");
+  const demo = path.join(base, "demo");
+  fs.mkdirSync(other);
+  fs.mkdirSync(demo);
+  fs.writeFileSync(path.join(demo, "README.md"), "# demo\n");
+  const git = (args, cwd, env) =>
+    execFileSync("git", args, { cwd, env, encoding: "utf8", stdio: "pipe" });
+  git(["init", "-q"], other, withoutGitEnv(process.env));
+  const env = {
+    ...process.env,
+    GIT_DIR: path.join(other, ".git"),
+    GIT_WORK_TREE: demo,
+    GIT_INDEX_FILE: path.join(other, ".git", "index"),
+  };
+  git(["init", "-q"], demo, withoutGitEnv(env));
+  git(["add", "-A"], demo, withoutGitEnv(env));
+  const clean = withoutGitEnv(process.env);
+  const inOther = git(["-C", other, "ls-files"], undefined, clean).trim();
+  const inDemo = git(["-C", demo, "ls-files"], undefined, clean).trim();
+  const ok = inOther === "" && inDemo === "README.md" && Boolean(env.GIT_DIR);
+  console.log(`  ${ok ? "\u2713" : "\u2717"} ${label}`);
+  if (!ok) failed++;
+  fs.rmSync(base, { recursive: true, force: true });
 }
 
 const real = personalIdentity();
