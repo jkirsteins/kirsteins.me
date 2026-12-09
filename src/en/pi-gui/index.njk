@@ -1,0 +1,137 @@
+---
+layout: layouts/pi-gui.njk
+eleventyComputed:
+  title: "{{ piGui.name }} - An AI-Native SDLC, Enforced"
+  description: "{{ piGui.name }} is a desktop app for the pi coding agent that runs every change through the stages, gates and roles of an AI-native SDLC."
+---
+{% set playbook = "https://claude.com/resources/articles/the-ai-native-sdlc-playbook" %}
+{% macro shot(file, alt, eager) %}
+<img class="shot" src="/img/pi-gui/{{ file }}" width="{{ piGuiImages[file].width }}" height="{{ piGuiImages[file].height }}" alt="{{ alt }}" {% if not eager %}loading="lazy" {% endif %}decoding="async">
+{% endmacro %}
+
+<section class="hero">
+  <div class="wrap">
+    <p class="hero__eyebrow">A fork of pi-gui</p>
+    <h1>{{ piGui.name }}</h1>
+    <p class="hero__lead">Coding agents that follow an AI-native SDLC, because the app enforces it.</p>
+    <p class="hero__text">{{ piGui.name }} is a desktop app for the pi coding agent. It runs every change through stages, gates and roles. Agents do the work. You make the calls that need judgment.</p>
+    <div class="buttons">
+      <a class="button button--solid" href="{{ piGui.repoUrl }}">Get the Source</a>
+      <a class="button" href="{{ playbook }}">Read the Playbook</a>
+    </div>
+    {{ shot("hero.webp", "The app with a task in the Build stage. The lead thread is open, and its Designer and Implementer threads are nested under it in the sidebar.", true) }}
+  </div>
+</section>
+
+<section>
+  <div class="wrap prose">
+    <h2>Code Is No Longer the Bottleneck</h2>
+    <p>Agents now write code faster than a team can plan, review, test and ship it. Anthropic's playbook <a href="{{ playbook }}">The AI-native SDLC</a> says the bottleneck moves to the stages around the build, so the controls have to keep pace with the agents while humans stay in the loop.</p>
+    <p>{{ piGui.name }} builds those controls into the app. Each stage ends with an artifact in git. A gate checks it, and you approve what needs a person.</p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Six Stages, Enforced</h2>
+    <p class="muted">How the playbook's six stages map to what the app does.</p>
+    <div class="stages">
+      <div class="stage">
+        <h3>Plan</h3>
+        <p>Ideas wait in a Backlog.md backlog that you browse in the app. A task starts in a discuss stage, where the lead agent asks you questions as cards, so each decision is yours and on record.</p>
+      </div>
+      <div class="stage">
+        <h3>Design</h3>
+        <p>A designer agent writes the contract: an OpenSpec change for a Spec task, or a plan for a Plan task. Every scenario names a command that checks it without a human. A gate validates the change, a second model checks that every check can fail, and you approve it.</p>
+      </div>
+      <div class="stage">
+        <h3>Build</h3>
+        <p>An edit guard refuses code edits until you approve the design. Then an implementer agent on a cheaper model writes the code in the task's own git worktree, and commits and pushes after every scenario that passes.</p>
+      </div>
+      <div class="stage">
+        <h3>Test</h3>
+        <p>Before the pull request is marked ready, the build gate runs every scenario's check again. It refuses while a check fails, while work exists only on your machine, or when the approved specs changed after approval.</p>
+      </div>
+      <div class="stage">
+        <h3>Deploy</h3>
+        <p>A reviewer agent on a model from another vendor reviews the pull request, and review ends only when no blocking finding is open. A babysitter agent keeps the pull request green. When it is ready, the app asks you whether to merge; only you approve a merge. A push guard refuses pushes to a branch whose pull request is merged or closed.</p>
+      </div>
+      <div class="stage">
+        <h3>Maintain</h3>
+        <p>In the monitor stage the lead checks the pull request again after each turn. When the task is done, its workers stop and it offers to archive itself. The approved change and its checks stay in the repository, next to the code. The app does not yet start work on its own from alerts or tickets.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>What the Fork Adds</h2>
+    <div class="features">
+      <article class="feature">
+        <div class="feature__text">
+          <h3>Start Every Task as a Spec or a Plan</h3>
+          <p>Start a thread in its own git worktree and choose its kind. A Spec task changes behaviour and gets an OpenSpec change with checked scenarios. A Plan task works like plan mode: you read and approve a plan before any code changes.</p>
+        </div>
+        {{ shot("task-kind.webp", "The New thread screen with Worktree selected and the choice between a Spec task and a Plan task.") }}
+      </article>
+      <article class="feature">
+        <div class="feature__text">
+          <h3>Questions Arrive as Cards</h3>
+          <p>When an agent needs a decision, it asks with a card in the thread, not a modal. The card gives the context, the options and a recommendation. Click an option or type your own answer. The sidebar marks every thread that waits for you.</p>
+        </div>
+        {{ shot("question-card.webp", "A question from the lead agent, shown as a card in the thread with its context, two options and the recommended option first.") }}
+      </article>
+      <article class="feature">
+        <div class="feature__text">
+          <h3>You Approve the Contract</h3>
+          <p>Moving to build shows the design as a card, with tabs for the proposal, the specs and the design. Each scenario shows the command that verifies it. Nothing is built until you confirm.</p>
+        </div>
+        {{ shot("design-approval.webp", "The design approval card with a tab for the proposal and a tab for the specs. The specs tab shows a scenario and the command that verifies it.") }}
+      </article>
+      <article class="feature">
+        <div class="feature__text">
+          <h3>Each Role Runs on Its Own Model</h3>
+          <p>The lead talks to you and delegates. The designer writes the contract, the implementer builds on a cheaper model, and the reviewer runs on a model from another vendor. Each worker is a thread named by its role, and the sidebar shows the task's stage and each worker's model vendor.</p>
+        </div>
+        {{ shot("workers.webp", "The sidebar with a lead thread in the Build stage and its Designer and Implementer threads, each marked with its model vendor.") }}
+      </article>
+      <article class="feature">
+        <div class="feature__text">
+          <h3>The Backlog Lives in the App</h3>
+          <p>Browse a repository's Backlog.md tasks as a list or a board, open a task's details, and start the thread that works on it.</p>
+        </div>
+        {{ shot("backlog.webp", "The Backlog view with a project's Backlog.md tasks on a board grouped by status.") }}
+      </article>
+      <article class="feature">
+        <div class="feature__text">
+          <h3>MCP Servers Come Bundled</h3>
+          <p>Vercel, Cloudflare, OpenRouter and Chrome DevTools are in every thread without an mcp.json. Sign in from Settings, and switch off any server you do not need.</p>
+        </div>
+        {{ shot("mcp-servers.webp", "Settings listing the bundled MCP servers, with a Sign in button for each server that needs one.") }}
+      </article>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap prose">
+    <h2>Built on pi-gui and pi</h2>
+    <p>{{ piGui.name }} is a fork of <a href="https://github.com/minghinmatthewlam/pi-gui">pi-gui</a> by Matthew Lam, the desktop app for the <a href="https://github.com/earendil-works/pi">pi</a> coding agent. Threads, worktrees, the review tab, the terminal and the sessions come from pi-gui, and the agent runtime is pi. This fork adds the lifecycle on top.</p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap prose">
+    <h2>Try It</h2>
+    <p>There is no packaged release yet. Build it from source on macOS. You need Node 22.19 or newer, pnpm, a signed-in Claude Code, and the openspec and gh command line tools.</p>
+<pre><code>git clone -b {{ piGui.branch }} {{ piGui.cloneUrl }}
+cd pi-gui
+corepack enable
+pnpm install
+pnpm dev</code></pre>
+    <div class="buttons">
+      <a class="button button--solid" href="{{ piGui.repoUrl }}">Get the Source</a>
+    </div>
+  </div>
+</section>

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Lint rule: replace em-dashes (—) with " - " in staged .njk files.
+// Lint rule: replace em-dashes (U+2014) with " - " in staged .njk files.
 // Runs via lint-staged in pre-commit hook.
 
 const fs = require("fs");
@@ -10,7 +10,7 @@ let fixed = 0;
 for (const file of files) {
   const content = fs.readFileSync(file, "utf8");
   if (content.includes("\u2014")) {
-    // Replace " — " first, then any remaining bare em-dashes
+    // Replace " U+2014 " first, then any remaining bare em-dashes
     const replaced = content.replaceAll(" \u2014 ", " - ").replaceAll("\u2014", " - ");
     fs.writeFileSync(file, replaced, "utf8");
     fixed++;

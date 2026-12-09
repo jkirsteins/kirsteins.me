@@ -20,7 +20,5 @@ export function personalIdentity() {
 
 export function findPersonalText(text, identity) {
   const haystack = text.toLowerCase();
-  return Object.values(identity).filter(
-    (value) => value && haystack.includes(value.toLowerCase()),
-  );
+  return Object.values(identity).filter((value) => value && haystack.includes(value.toLowerCase()));
 }

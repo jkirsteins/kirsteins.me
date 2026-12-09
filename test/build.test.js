@@ -15,7 +15,7 @@ try {
 
 const siteDir = path.join(root, "_site");
 
-const checks = ["en/index.html", "css/style.css"];
+const checks = ["en/index.html", "css/style.css", "en/pi-gui/index.html"];
 
 for (const lang of fs.readdirSync(path.join(root, "src"))) {
   const articlesDir = path.join(root, "src", lang, "articles");
