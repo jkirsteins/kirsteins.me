@@ -2,7 +2,7 @@
 layout: layouts/pi-gui.njk
 eleventyComputed:
   title: "{{ piGui.name }} - An AI-Native SDLC and Epic Workflows"
-  description: "{{ piGui.name }} is a desktop app for the pi coding agent. It holds every task to an AI-native SDLC and runs whole epics as workflows."
+  description: "{{ piGui.name }} is a desktop app for the pi coding agent. In a project set up for its task lifecycle, it holds each worktree task to an AI-native SDLC, and it runs whole epics as workflows."
 ---
 {% set playbook = "https://claude.com/resources/articles/the-ai-native-sdlc-playbook" %}
 {% macro shot(file, alt, eager) %}
@@ -14,10 +14,10 @@ eleventyComputed:
     <p class="hero__eyebrow">A fork of pi-gui</p>
     <h1>{{ piGui.name }}</h1>
     <p class="hero__lead">An AI-native SDLC, enforced by the app. Whole epics, run as one workflow.</p>
-    <p class="hero__text">{{ piGui.name }} is a desktop app for the pi coding agent. It does two things that agents alone do not do. It holds each task to the stages and gates of an AI-native SDLC, and it runs a whole epic of tasks from one approval. Agents do the work. You make the calls that need judgment.</p>
+    <p class="hero__text">{{ piGui.name }} is a desktop app for the pi coding agent. In a project set up for its task lifecycle, it holds each task you start in a worktree to the stages and gates of an AI-native SDLC. It can also run a whole epic of such tasks from one approval. Agents do the work. You make the calls that need judgment.</p>
     <div class="pillars">
-      <a class="pillar" href="#sdlc"><strong>An AI-Native SDLC, Built In</strong><span>Each task moves through stages and gates. Nothing is built before you approve its contract.</span></a>
-      <a class="pillar" href="#workflows"><strong>Whole Epics, Run as Workflows</strong><span>Approve a plan for a Backlog.md epic once. The app starts a lead for each subtask as soon as the subtasks it waits on are merged.</span></a>
+      <a class="pillar" href="#sdlc"><strong>An AI-Native SDLC, Built In</strong><span>Each lifecycle task moves through stages and gates. It does not move to build before you approve its contract.</span></a>
+      <a class="pillar" href="#workflows"><strong>Whole Epics, Run as Workflows</strong><span>Approve a plan for a Backlog.md epic once. A subtask gets its own lead after the subtasks it waits on are merged, when the workflow has a free slot.</span></a>
     </div>
     <div class="buttons">
       <a class="button button--solid" href="{{ piGui.repoUrl }}">Get the Source</a>
@@ -31,33 +31,33 @@ eleventyComputed:
   <div class="wrap prose">
     <h2>Code Is No Longer the Bottleneck</h2>
     <p>Agents now write code faster than a team can plan, review, test and ship it. Anthropic's playbook <a href="{{ playbook }}">The AI-native SDLC</a> says the bottleneck moves to the stages around the build, so the controls have to keep pace with the agents while humans stay in the loop.</p>
-    <p>{{ piGui.name }} answers with two features. The task lifecycle keeps the controls in step with the agents on every task. Epic workflows let one person run many such tasks at once and still see every decision that needs them.</p>
+    <p>{{ piGui.name }} answers with two features. The task lifecycle keeps the controls in step with the agents on each task it runs. Epic workflows let one person run many such tasks at once, and the leads' cards that need that person show in one thread.</p>
   </div>
 </section>
 
 <section>
   <div class="wrap">
     <h2 id="sdlc">An AI-Native SDLC, Built In</h2>
-    <p class="muted prose">In a project set up for the task lifecycle, every task you start in its own worktree moves through the stages discuss, design, build, pr, review, monitor and done. A task moves forward one stage at a time and cannot skip one. From design on, every step forward passes a gate, and you approve what needs a person. In a Spec task, the contract is an OpenSpec change committed next to the code, so the pull request carries the intent, the checks and the code together.</p>
+    <p class="muted prose">In a project set up for the task lifecycle, each task you start in its own worktree has a stage: discuss, design, build, pr, review, monitor or done. A task moves forward one stage at a time and cannot skip a stage, except that its lead can end it early as completed or closed. From design on, each step forward passes a gate, and you approve what needs a person. In a Spec task, the contract is an OpenSpec change in the task's worktree, and the gates refuse to move on while it is not committed and pushed, so the pull request carries the intent, the checks and the code together.</p>
     <div class="features">
       <article class="feature">
         <div class="feature__text">
           <h3>Start Every Task as a Spec or a Plan</h3>
-          <p>In a project that uses the lifecycle, start a thread in its own git worktree and choose its kind. A Spec task changes behaviour and gets an OpenSpec change with checked scenarios. A Plan task works like plan mode: you read and approve a plan before any code changes.</p>
+          <p>In a project that uses the lifecycle, start a thread in its own git worktree and choose its kind. A Spec task changes behaviour and gets an OpenSpec change with checked scenarios. A Plan task works like plan mode: you read and approve a plan before the task moves to build.</p>
         </div>
         {{ shot("task-kind.webp", "The New thread screen with Worktree selected and the choice between a Spec task and a Plan task.") }}
       </article>
       <article class="feature">
         <div class="feature__text">
           <h3>Questions Arrive as Cards</h3>
-          <p>When an agent needs a decision, it asks with a card in the thread, not a modal. The card gives the context, the options and a recommendation. Click an option or type your own answer. The sidebar marks every thread that waits for you.</p>
+          <p>When a lifecycle agent needs a decision, it asks with a card in the thread, not a modal. It is told to give the context, the options and the one it recommends. Click an option or type your own answer. The sidebar marks each thread that waits for you.</p>
         </div>
         {{ shot("question-card.webp", "A question from the lead agent, shown as a card in the thread with its context, two options and the recommended option first.") }}
       </article>
       <article class="feature">
         <div class="feature__text">
           <h3>You Approve the Contract</h3>
-          <p>Moving to build shows the design as a card, with a tab for the proposal and one for the specs, plus a tab for the design document when the change has one. Expand a scenario to see the command that verifies it. Nothing is built until you confirm. If the contract has to change during review, the lead asks again on a card that shows only what changed since your approval.</p>
+          <p>Moving to build shows the design as a card, with a tab for the proposal and one for the specs, plus a tab for the design document when the change has one. Expand a scenario to see the command that verifies it. The task does not move to build until you confirm. If the contract has to change during review, the lead can record the change without leaving review, and you approve it on a card that shows only what changed since your approval.</p>
         </div>
         {{ shot("design-approval.webp", "The design approval card on its Specs tab, with a scenario expanded to show the command that verifies it.") }}
       </article>
@@ -80,15 +80,15 @@ eleventyComputed:
       <article class="feature">
         <div class="feature__text">
           <h3>A Board Shows Every Subtask</h3>
-          <p>The workflow thread shows a board. Subtasks are grouped into steps by what they wait on, and each row says Running, Needs you, Waiting on, Ready - queued, Done or Failed. A summary counts what is done and how many slots are in use, and a banner lists every subtask that needs you. When several designs are ready, one button approves them all.</p>
+          <p>The workflow thread shows a board. Subtasks are grouped into steps by what they wait on, and each row says Running, Needs you, Waiting on, Ready - queued, Blocked, Done or Failed. A summary counts what is done and how many slots are in use, and a banner lists each subtask that needs you or failed. When several designs are ready, one button approves them all.</p>
         </div>
         {{ shot("workflow-board.webp", "The workflow board with the subtasks grouped into two steps. Two subtasks are running, and the third waits on one of them.") }}
       </article>
       <article class="feature">
         <div class="feature__text">
           <h3>Each Subtask Gets Its Own Lead</h3>
-          <p>When every subtask it waits on is merged, a subtask gets a normal task lead in a new worktree, branched from the newest commit of the base branch. Each lead runs the full lifecycle and sits under the workflow thread in the sidebar. The workflow agent answers the leads' questions, or asks you when it should not decide alone, and each answer shows in the workflow thread with who decided and why. Cards that need you, such as design approvals, show in the workflow thread with the subtask's name.</p>
-          <p>A lead's pull request is merged on the standing approval you gave the plan, once it is ready, its checks pass and no blocking finding is open. Finished leads archive themselves with their workers. If a subtask ends without a merge, the workflow thread is told, and the subtasks that wait on it stay blocked until you approve a change to the plan. By default at most five agent turns run at once across the app: a turn that an agent or a workflow starts waits for a free slot and then starts on its own, and your own messages always start.</p>
+          <p>While the workflow thread is not archived, a subtask gets a normal task lead once every subtask it waits on is merged and the workflow has a free slot. If the lead cannot start, the subtask fails. The lead starts in a new worktree, branched from the newest commit of the base branch on origin. It runs the full lifecycle and sits under the workflow thread in the sidebar. The workflow agent answers the leads' questions, and it is told to ask you when it should not decide alone. Each answer shows in the workflow thread with who decided and why. Cards that need you, such as design approvals, show in the workflow thread with the subtask's name.</p>
+          <p>Once a lead's pull request is ready, has no conflicts and no failing or pending checks, and its review has no open blocking finding, the app tells the lead to merge it on the standing approval you gave the plan. Once a merged lead is idle, the app archives it with its workers. A lead that ends as completed, because its work is already on the base branch, counts as merged: the subtasks that wait on it can start, and the workflow thread is told. A subtask fails when its lead is closed or cannot start. The subtasks that wait on it stay blocked, and the workflow thread is told to check with you. They stay blocked until that lead reaches done without being closed, or until you approve a change to the plan. By default at most five agent turns run at once across the app. A turn that an agent or a workflow starts waits for a free slot and then starts on its own. Your own messages start at once.</p>
         </div>
         {{ shot("workflow-leads.webp", "The sidebar with the workflow thread and, nested under it, the lead of each running subtask with its stage badge and its Designer thread.") }}
       </article>
@@ -103,27 +103,27 @@ eleventyComputed:
     <div class="stages">
       <div class="stage">
         <h3>Plan</h3>
-        <p>Ideas wait in a Backlog.md backlog that you browse in the app. A task starts in a discuss stage, where the lead agent asks you questions as cards, so each decision is yours and stays in the thread. An epic in the backlog becomes a workflow plan that you approve once.</p>
+        <p>Ideas wait in a Backlog.md backlog that you browse in the app. A task starts in a discuss stage, where the lead asks you its questions as cards, and your answers stay in the thread. In a workflow, the workflow agent answers the leads' questions instead, or asks you, and records each answer. An epic in the backlog becomes a workflow plan that you approve once.</p>
       </div>
       <div class="stage">
         <h3>Design</h3>
-        <p>A designer agent writes the contract: an OpenSpec change for a Spec task, or a plan for a Plan task. In a Spec change, every scenario names a command that checks it without a human. A script validates the change, a separate model call that sees only the change checks that every check can fail and needs no human, and then you approve it. A plan you read and approve in full.</p>
+        <p>The lead cannot edit files, so a designer agent writes the contract: an OpenSpec change for a Spec task, or a plan for a Plan task. In a Spec change, every scenario names a command that checks it without a human. A script validates the change, a separate model call that sees only the change checks that every check can fail and needs no human, and then you approve it. A plan you read and approve in full.</p>
       </div>
       <div class="stage">
         <h3>Build</h3>
-        <p>An edit guard refuses code edits until you approve the design. Then an implementer agent on a cheaper model writes the code in the task's own git worktree. It is told to commit and push after every scenario that passes, and the gates refuse work that exists only on your machine. A workflow runs several leads at once, each in its own worktree.</p>
+        <p>Until you approve the design, an edit guard refuses the agents' edit and write tool calls in the task's worktree, except in the OpenSpec folder, the backlog and the task's own state. Then an implementer agent on a cheaper model writes the code in the task's own git worktree. It is told to commit and push after each scenario that passes, and the gates refuse to move on while work exists only on your machine. A workflow runs several leads at once, each in its own worktree.</p>
       </div>
       <div class="stage">
         <h3>Test</h3>
-        <p>In a Spec task, the build gate runs every scenario's check again before the pull request is marked ready, and the monitor gate checks them again on the final code. The gates refuse while a check fails, while work exists only on your machine, or when the approved specs changed after approval.</p>
+        <p>In a Spec task, the build gate requires every scenario's check to pass on the pushed code before the pull request is marked ready, and the monitor gate requires the same on the final code. A check that already passed on the same code is not run again. The gates refuse while a check fails, while work exists only on your machine, or when the approved specs changed after approval.</p>
       </div>
       <div class="stage">
         <h3>Deploy</h3>
-        <p>A reviewer agent reviews the pull request. With a ChatGPT sign-in it runs on an OpenAI model, so a second vendor checks the work; without one it falls back to Claude Opus. Review ends only when no blocking finding is open. A babysitter agent keeps the pull request green. For a single task, the app asks you whether to merge once the pull request is ready. In a workflow, your approval of the plan is the standing approval to merge each lead's ready, passing pull request. A push guard refuses pushes to a branch whose pull request is merged or closed.</p>
+        <p>A reviewer agent reviews the pull request. With a ChatGPT sign-in it runs on an OpenAI model, so a second vendor checks the work; without one it falls back to Claude Opus. The task cannot move to monitor while a blocking finding is open. In monitor, a babysitter agent works to keep the pull request green. For a single task, the app asks you whether to merge once the pull request is ready. In a workflow, your approval of the plan is the standing approval to merge each lead's pull request once it is ready, passing and free of open blocking findings. A push guard refuses git pushes from the task's threads to a branch whose pull request is merged or closed.</p>
       </div>
       <div class="stage">
         <h3>Maintain</h3>
-        <p>In the monitor stage the lead checks the pull request again after each turn. When a task is merged, its workers stop and its backlog task is marked Done. A single task then offers to archive itself, and a workflow archives its finished leads on its own and starts the next subtasks with no person in the path. In a Spec task, the approved change and its checks stay in the repository, next to the code. The app does not yet start work on its own from alerts or tickets.</p>
+        <p>In the monitor stage the app checks after each of the lead's turns whether the pull request is ready to merge. When a task reaches done, the app stops its workers and tries to set its linked backlog task to Done after a merge. A single task then offers to archive itself. A workflow archives its finished leads on its own and starts the next subtasks without a person starting them. In a Spec task, the approved change and its checks stay in the repository, next to the code. The app does not yet start work on its own from alerts or tickets.</p>
       </div>
     </div>
   </div>
@@ -142,14 +142,14 @@ eleventyComputed:
       <article class="feature">
         <div class="feature__text">
           <h3>The Backlog Lives in the App</h3>
-          <p>Browse a repository's Backlog.md tasks as a list or a board, and open a task's details to see the threads that work on it. Start thread opens a new thread with the task already named in the message box.</p>
+          <p>Browse a repository's Backlog.md tasks as a list or a board, and open a task's details to see the threads that work on it. Start thread opens the New thread screen with "Pick up" and the task's ID and title already typed in the message box.</p>
         </div>
         {{ shot("backlog.webp", "The Backlog view with a project's Backlog.md tasks on a board grouped by status.") }}
       </article>
       <article class="feature">
         <div class="feature__text">
           <h3>MCP Servers Come Bundled</h3>
-          <p>Vercel, Cloudflare, OpenRouter and Chrome DevTools are in every thread without an mcp.json. Sign in from Settings, and switch off any server you do not need.</p>
+          <p>Vercel, Cloudflare, OpenRouter and Chrome DevTools come with the app, so threads can use them without an mcp.json. Sign in from Settings, and switch off any server you do not need.</p>
         </div>
         {{ shot("mcp-servers.webp", "Settings listing the bundled MCP servers, with a Sign in button for each server that needs one.") }}
       </article>
@@ -160,7 +160,7 @@ eleventyComputed:
 <section>
   <div class="wrap prose">
     <h2>Built on pi-gui and pi</h2>
-    <p>{{ piGui.name }} is a fork of <a href="https://github.com/minghinmatthewlam/pi-gui">pi-gui</a> by Matthew Lam, the desktop app for the <a href="https://github.com/earendil-works/pi">pi</a> coding agent. Threads, worktrees, the review tab, the terminal and the sessions come from pi-gui, and the agent runtime is pi. This fork adds the task lifecycle and epic workflows on top.</p>
+    <p>{{ piGui.name }} is a fork of <a href="https://github.com/minghinmatthewlam/pi-gui">pi-gui</a> by Matthew Lam, the desktop app for the <a href="https://github.com/earendil-works/pi">pi</a> coding agent. Threads, worktrees, the review tab, the terminal and the sessions come from pi-gui, and the agent runtime is pi. This fork adds the task lifecycle and epic workflows on top, among other changes.</p>
   </div>
 </section>
 
