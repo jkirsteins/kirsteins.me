@@ -3,6 +3,7 @@ const fs = require("fs");
 const path = require("path");
 const { parse } = require("parse5");
 const { webpSize } = require("../scripts/webp-size.js");
+const { cssImports } = require("../scripts/css-imports.js");
 
 const root = path.resolve(__dirname, "..");
 const siteDir = path.join(root, "_site");
@@ -146,14 +147,7 @@ function allValues(root) {
 }
 
 const ORIGIN = "https://kirsteins.me";
-const IMPORT_RE = /@import\s+(?:url\(\s*)?["']?([^"')\s;]+)/gi;
-
-function cssImports(css) {
-  return [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(IMPORT_RE)].map((m) => m[1]);
-}
-
 function stylesheetPaths(html, pageUrl, readLocal) {
-  const doc = parse(html);
   const found = new Set();
   const queue = [];
   const add = (href, base) => {
@@ -172,7 +166,8 @@ function stylesheetPaths(html, pageUrl, readLocal) {
     found.add(p);
     if (url.origin === ORIGIN) queue.push({ key: `${url.origin}${p}`, path: p, url: url.href });
   };
-  for (const el of allElements(doc)) {
+  const docs = [parse(html), parse(html, { scriptingEnabled: false })];
+  for (const el of docs.flatMap((doc) => allElements(doc))) {
     if (el.tagName === "link") {
       const rel = (attrOf(el, "rel") || "").toLowerCase().split(/\s+/);
       const href = attrOf(el, "href");
@@ -257,6 +252,39 @@ function selfCheck() {
     if (!stylesheetPaths(html, page, readLocal).has("/css/style.css"))
       fail(`stylesheet not found in ${html}`);
   }
+  const styleFixtures = [
+    '@import"/css/style.css";',
+    "@import'/css/style.css';",
+    "@import url(/css/style.css);",
+    "@IMPORT url(/css/style.css)",
+    '@\\69mport "/css/style.css";',
+    '@import/* x */"/css/style.css";',
+    '@import "/css/st\\79le.css";',
+    '@import u\\72l("/css/style.css");',
+    '@import\n\t"/css/style.css";',
+  ];
+  const more = [
+    [
+      '<!doctype html><html><head><noscript><link rel="stylesheet" href="/css/style.css"></noscript></head><body></body></html>',
+      none,
+    ],
+    [
+      '<!doctype html><html><body><noscript><p><link rel=stylesheet href="/css/style.css"></p></noscript></body></html>',
+      none,
+    ],
+    ...styleFixtures.map((css) => [`<style>${css}</style>`, none]),
+    [
+      '<link rel="stylesheet" href="/css/a.css">',
+      (p) => (p === "/css/a.css" ? '@import"style.css";' : null),
+    ],
+  ];
+  for (const [html, readLocal] of more) {
+    if (!stylesheetPaths(html, page, readLocal).has("/css/style.css"))
+      fail(`stylesheet not found in ${JSON.stringify(html)}`);
+  }
+  const decoy =
+    '<style>/* @import "/css/style.css"; */ a::after { content: "@import \'/css/style.css\'"; } @importer "/css/style.css";</style>';
+  if (stylesheetPaths(decoy, page, none).has("/css/style.css")) fail("decoy @import was counted");
   const only = [
     ...stylesheetPaths('<link rel="stylesheet" href="/css/pi-gui.css">', page, () => ""),
   ];

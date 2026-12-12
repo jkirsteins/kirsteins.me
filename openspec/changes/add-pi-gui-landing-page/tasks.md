@@ -152,3 +152,136 @@ Read `design.md` again in full first: Decisions 2, 5, 6, 7, 10 and 11, and the w
 - [x] 9.6 Update `TESTLOG.md` to the nine images and the two lead sections. Verify: `npm test` exits 0, `npx prettier --check .` exits 0, and `grep -rn "$(printf '\342\200\224')" src scripts test openspec/changes/add-pi-gui-landing-page` prints nothing.
 - [x] 9.7 Add `test/no-emdash.test.js` exactly as the last part of Decision 10 describes, and add `&& node test/no-emdash.test.js` to the end of the `test` script in `package.json`. Why it is needed: the em-dash fix in `scripts/no-emdash.js` and the `AGENTS.md` line in `.prettierignore` had no check. Verify: `node test/no-emdash.test.js && npx prettier --check .` exits 0; adding a line with U+2014 to any file under `test/` makes `node test/no-emdash.test.js` exit 1 and name that file; renaming `openspec/` makes it exit 1; adding a badly formatted line such as `const  x =1` to a file under `scripts/` makes `npx prettier --check .` exit 1. Undo each change after checking it. Keep the `AGENTS.md` line in `.prettierignore` as it is.
 - [x] 9.8 Add `test/agent-instructions.test.js` and `test/docs.test.js` exactly as the end of Decision 10 describes. You may start from the prototypes in `/tmp/pigui-r3/ai/` (rename the output marks if you like; keep each check). Do this after 9.4 and 9.6, so the README, `package.json` and `TESTLOG.md` already hold what `docs.test.js` checks. Verify: `node test/agent-instructions.test.js` and `node test/docs.test.js` exit 0. On a scratch copy outside the repository (copy `AGENTS.md`, `README.md`, `TESTLOG.md` and `package.json`, and make `CLAUDE.md` a link to `AGENTS.md`), passing that folder as the first argument: replacing the `CLAUDE.md` link with a copy of `AGENTS.md` makes `agent-instructions.test.js` exit 1, and removing `workflow-leads.webp` from `TESTLOG.md` makes `docs.test.js` exit 1.
+
+## 10. Review fix round 1 after redesign
+
+Review of head 68a1c86, `.pi/task/review-log.md` lines 27 to 31. Five BLOCKING findings: all five accepted. The NOTE on `launch()` is fixed too (10.4), because the fix is two lines in a function this round already changes.
+
+No scenario text changes. The layout scenario already requires links inside `noscript` and every `@import` to be found, and the images scenario already requires each `src` to point to a file in `_site/img/pi-gui/`; 10.1 and 10.2 make the checks do what the scenarios say. The copy in 10.3 changes no heading, link or image, so the content scenario is unchanged.
+
+No new capture is needed for the images: no image or alt text changes, and the committed `workflow-leads.webp` already shows one Designer thread under each lead. Note that the pr gate runs the capture scenario's check again because the code changes, which costs about 1% of the Claude plan's 7-day limit and writes only to `/tmp/pi-gui-capture-check`.
+
+Findings:
+
+- Finding 1 (noscript link and `@import"..."` not found): accepted, reproduced. parse5 parses `noscript` as text when scripting is on, and the `@import` regex needs whitespace that CSS does not. Fixed as a class in 10.1: parse again with scripting off, and read `@import` with a tokenizer.
+- Finding 2 (`/img/pi-gui/../hero.webp` accepted): accepted, reproduced with `new URL("/img/pi-gui/../hero.webp", "https://kirsteins.me/en/pi-gui/")`, which gives the path `/img/hero.webp`. Fixed as a class in 10.2: resolve every `src`, then require the decoded path to be a file directly in `/img/pi-gui/`.
+- Finding 3 ("holds every task"): accepted. The fork's `locate()` makes the lifecycle active only in a task worktree of a project with `openspec/config.yaml`.
+- Finding 4 (every subtask without a merge blocks its dependents): accepted. The epic-workflow spec counts a lead that ends `completed` as merged, so its dependents start.
+- Finding 5 ("as soon as"): accepted. The epic-workflow spec starts at most `concurrency` subtasks and has the status "Ready - queued".
+- Copy audit: every sentence of the page was checked against the fork at `41f4e9ae` (no spec or role change since `2719e4b1`). Besides findings 3 to 5, these claims were false or too strong and are fixed in 10.3:
+  - "Nothing is built" and "before any code changes": the edit guard blocks only the `edit` and `write` tools (`lifecycle.ts`, the `tool_call` handler), not shell commands. The copy now says what the guard blocks and that the task does not move to build before approval.
+  - "cannot skip one": a lead can end a task as completed or closed from any stage (`task-stages`).
+  - "committed next to the code": nothing commits the change by itself. The gates refuse to move on while the worktree has uncommitted or unpushed work.
+  - "The card gives ... a recommendation": the agent is told to give one (`user-questions`); nothing enforces it.
+  - "each decision is yours" (Plan stage): in a workflow, the workflow agent answers the leads' questions.
+  - "runs every scenario's check again": a check that passed on the same code is not run again (`build-gate`).
+  - "Review ends only when ...": what is enforced is that the task cannot enter monitor while a blocking finding is open (`review-gate`).
+  - "keeps the pull request green": the babysitter tries, with at most 3 attempts per failure.
+  - "the lead checks the pull request": the plugin checks it when the lead's turn settles.
+  - "its backlog task is marked Done": the plugin tries, and skips when the backlog tools are missing (`backlog-task-close`).
+  - "Finished leads archive themselves": the runner archives a merged lead once it is idle.
+  - "Start thread opens a new thread": it opens the New thread screen with the text filled in and sends nothing (`backlog-viewer`).
+  - "in every thread": a server the user switched off, or one their own `mcp.json` replaces, is not the bundled one.
+  - The board statuses missed "Blocked", and the banner also lists failed subtasks.
+  - "It does two things that agents alone do not do": not checkable, removed.
+
+- [x] 10.1 Stylesheet references, as a class (finding 1). Copy `openspec/changes/add-pi-gui-landing-page/reference/css-imports.js` verbatim to `scripts/css-imports.js` (CommonJS, exports `cssImports(css)`). In `test/pi-gui-page.test.js`: delete `IMPORT_RE` and the local `cssImports`, and `require("../scripts/css-imports.js")` instead. In `stylesheetPaths`, parse the HTML twice, with `parse(html)` and with `parse(html, { scriptingEnabled: false })`, and collect `link` and `style` references from `allElements` of both trees into the one set. Keep everything else in `stylesheetPaths` as it is. Add these fixtures to `selfCheck`, each with the page URL `https://kirsteins.me/en/pi-gui/`, each required to give a set that contains `/css/style.css`:
+  - `<!doctype html><html><head><noscript><link rel="stylesheet" href="/css/style.css"></noscript></head><body></body></html>`
+  - `<!doctype html><html><body><noscript><p><link rel=stylesheet href="/css/style.css"></p></noscript></body></html>`
+  - `<style>` elements holding each of: `@import"/css/style.css";`, `@import'/css/style.css';`, `@import url(/css/style.css);`, `@IMPORT url(/css/style.css)`, `@\69mport "/css/style.css";`, `@import/* x */"/css/style.css";`, `@import "/css/st\79le.css";`, `@import u\72l("/css/style.css");`, and `@import` then a newline and a tab then `"/css/style.css";`
+  - `<link rel="stylesheet" href="/css/a.css">` where `readLocal("/css/a.css")` returns `@import"style.css";`
+    And this fixture, required to give a set without `/css/style.css`: `<style>/* @import "/css/style.css"; */ a::after { content: "@import '/css/style.css'"; } @importer "/css/style.css";</style>`.
+    Why it fails before the fix: the two `noscript` fixtures and `@import"/css/style.css";` give empty sets today. Verify: `node test/pi-gui-page.test.js layout` exits 0. In a scratch copy of the repository, adding `<noscript><link rel="stylesheet" href="/css/style.css"></noscript>` to the head of `src/_includes/layouts/pi-gui.njk` makes it exit 1, and so does adding `<style>@import"/css/style.css";</style>` instead.
+
+- [ ] 10.2 Image paths, as a class (finding 2). In `test/pi-gui-page.test.js`, add `imageName(src)`: resolve `src` with `new URL(src, "https://kirsteins.me/en/pi-gui/")`, return `null` unless the origin is `https://kirsteins.me`, decode the path with `decodeURIComponent` (return `null` when that throws), return `null` unless the path starts with `/img/pi-gui/` and the rest has no `/` and no `\`, and otherwise return the rest (the file name). In `images`, use `imageName` for every image: the "exactly the nine images" list, the hero check and the placement check compare `imageName(src)`, and the file check reads `path.join(siteDir, "img/pi-gui", name)` and requires it to be a file. A `null` name fails the check for that image with the message `<src>: does not resolve to a file in /img/pi-gui/`. Add to `selfCheck`: `imageName` gives `hero.webp` for `/img/pi-gui/hero.webp`, `/img/pi-gui/hero.webp?v=2` and `../../img/pi-gui/hero.webp`, and `null` for `/img/pi-gui/../hero.webp`, `/img/pi-gui/%2e%2e/hero.webp`, `/img/pi-gui/sub/hero.webp`, `/img/pi-gui/hero%2Fx.webp`, `https://example.com/img/pi-gui/hero.webp` and `//example.com/img/pi-gui/hero.webp`. Why it fails before the fix: the current check uses `path.basename(src)` and `path.join(siteDir, src)`, so `/img/pi-gui/../hero.webp` passes when `_site/img/hero.webp` exists. Verify: `node test/pi-gui-page.test.js images` exits 0. In a scratch copy, copying `src/img/pi-gui/hero.webp` to `src/img/hero.webp` and changing the hero's `src` in the `shot` macro call to `/img/pi-gui/../hero.webp` (write the `img` element by hand for that test) makes it exit 1.
+
+- [ ] 10.3 Page copy (findings 3, 4 and 5 and the audit above). In `src/en/pi-gui/index.njk`, make exactly these replacements, word for word. Each old text occurs once. Keep every heading, link, image and alt text as it is.
+  1. Replace:
+     `description: "{{ piGui.name }} is a desktop app for the pi coding agent. It holds every task to an AI-native SDLC and runs whole epics as workflows."`
+     with:
+     `description: "{{ piGui.name }} is a desktop app for the pi coding agent. In a project set up for its task lifecycle, it holds each worktree task to an AI-native SDLC, and it runs whole epics as workflows."`
+  2. Replace:
+     `{{ piGui.name }} is a desktop app for the pi coding agent. It does two things that agents alone do not do. It holds each task to the stages and gates of an AI-native SDLC, and it runs a whole epic of tasks from one approval. Agents do the work. You make the calls that need judgment.`
+     with:
+     `{{ piGui.name }} is a desktop app for the pi coding agent. In a project set up for its task lifecycle, it holds each task you start in a worktree to the stages and gates of an AI-native SDLC. It can also run a whole epic of such tasks from one approval. Agents do the work. You make the calls that need judgment.`
+  3. Replace:
+     `Each task moves through stages and gates. Nothing is built before you approve its contract.`
+     with:
+     `Each lifecycle task moves through stages and gates. It does not move to build before you approve its contract.`
+  4. Replace:
+     `Approve a plan for a Backlog.md epic once. The app starts a lead for each subtask as soon as the subtasks it waits on are merged.`
+     with:
+     `Approve a plan for a Backlog.md epic once. A subtask gets its own lead after the subtasks it waits on are merged, when the workflow has a free slot.`
+  5. Replace:
+     `{{ piGui.name }} answers with two features. The task lifecycle keeps the controls in step with the agents on every task. Epic workflows let one person run many such tasks at once and still see every decision that needs them.`
+     with:
+     `{{ piGui.name }} answers with two features. The task lifecycle keeps the controls in step with the agents on each task it runs. Epic workflows let one person run many such tasks at once, and the leads' cards that need that person show in one thread.`
+  6. Replace:
+     `In a project set up for the task lifecycle, every task you start in its own worktree moves through the stages discuss, design, build, pr, review, monitor and done. A task moves forward one stage at a time and cannot skip one. From design on, every step forward passes a gate, and you approve what needs a person. In a Spec task, the contract is an OpenSpec change committed next to the code, so the pull request carries the intent, the checks and the code together.`
+     with:
+     `In a project set up for the task lifecycle, each task you start in its own worktree has a stage: discuss, design, build, pr, review, monitor or done. A task moves forward one stage at a time and cannot skip a stage, except that its lead can end it early as completed or closed. From design on, each step forward passes a gate, and you approve what needs a person. In a Spec task, the contract is an OpenSpec change in the task's worktree, and the gates refuse to move on while it is not committed and pushed, so the pull request carries the intent, the checks and the code together.`
+  7. Replace:
+     `A Plan task works like plan mode: you read and approve a plan before any code changes.`
+     with:
+     `A Plan task works like plan mode: you read and approve a plan before the task moves to build.`
+  8. Replace:
+     `When an agent needs a decision, it asks with a card in the thread, not a modal. The card gives the context, the options and a recommendation. Click an option or type your own answer. The sidebar marks every thread that waits for you.`
+     with:
+     `When a lifecycle agent needs a decision, it asks with a card in the thread, not a modal. It is told to give the context, the options and the one it recommends. Click an option or type your own answer. The sidebar marks each thread that waits for you.`
+  9. Replace:
+     `Expand a scenario to see the command that verifies it. Nothing is built until you confirm. If the contract has to change during review, the lead asks again on a card that shows only what changed since your approval.`
+     with:
+     `Expand a scenario to see the command that verifies it. The task does not move to build until you confirm. If the contract has to change during review, the lead can record the change without leaving review, and you approve it on a card that shows only what changed since your approval.`
+  10. Replace:
+      `and each row says Running, Needs you, Waiting on, Ready - queued, Done or Failed. A summary counts what is done and how many slots are in use, and a banner lists every subtask that needs you. When several designs are ready, one button approves them all.`
+      with:
+      `and each row says Running, Needs you, Waiting on, Ready - queued, Blocked, Done or Failed. A summary counts what is done and how many slots are in use, and a banner lists each subtask that needs you or failed. When several designs are ready, one button approves them all.`
+  11. Replace:
+      `When every subtask it waits on is merged, a subtask gets a normal task lead in a new worktree, branched from the newest commit of the base branch. Each lead runs the full lifecycle and sits under the workflow thread in the sidebar. The workflow agent answers the leads' questions, or asks you when it should not decide alone, and each answer shows in the workflow thread with who decided and why. Cards that need you, such as design approvals, show in the workflow thread with the subtask's name.`
+      with:
+      `While the workflow thread is not archived, a subtask gets a normal task lead once every subtask it waits on is merged and the workflow has a free slot. If the lead cannot start, the subtask fails. The lead starts in a new worktree, branched from the newest commit of the base branch on origin. It runs the full lifecycle and sits under the workflow thread in the sidebar. The workflow agent answers the leads' questions, and it is told to ask you when it should not decide alone. Each answer shows in the workflow thread with who decided and why. Cards that need you, such as design approvals, show in the workflow thread with the subtask's name.`
+  12. Replace:
+      `A lead's pull request is merged on the standing approval you gave the plan, once it is ready, its checks pass and no blocking finding is open. Finished leads archive themselves with their workers. If a subtask ends without a merge, the workflow thread is told, and the subtasks that wait on it stay blocked until you approve a change to the plan. By default at most five agent turns run at once across the app: a turn that an agent or a workflow starts waits for a free slot and then starts on its own, and your own messages always start.`
+      with:
+      `Once a lead's pull request is ready, has no conflicts and no failing or pending checks, and its review has no open blocking finding, the app tells the lead to merge it on the standing approval you gave the plan. Once a merged lead is idle, the app archives it with its workers. A lead that ends as completed, because its work is already on the base branch, counts as merged: the subtasks that wait on it can start, and the workflow thread is told. A subtask fails when its lead is closed or cannot start. The subtasks that wait on it stay blocked, and the workflow thread is told to check with you. They stay blocked until that lead reaches done without being closed, or until you approve a change to the plan. By default at most five agent turns run at once across the app. A turn that an agent or a workflow starts waits for a free slot and then starts on its own. Your own messages start at once.`
+  13. Replace:
+      `A task starts in a discuss stage, where the lead agent asks you questions as cards, so each decision is yours and stays in the thread. An epic in the backlog becomes a workflow plan that you approve once.`
+      with:
+      `A task starts in a discuss stage, where the lead asks you its questions as cards, and your answers stay in the thread. In a workflow, the workflow agent answers the leads' questions instead, or asks you, and records each answer. An epic in the backlog becomes a workflow plan that you approve once.`
+  14. Replace:
+      `A designer agent writes the contract: an OpenSpec change for a Spec task, or a plan for a Plan task.`
+      with:
+      `The lead cannot edit files, so a designer agent writes the contract: an OpenSpec change for a Spec task, or a plan for a Plan task.`
+  15. Replace:
+      `An edit guard refuses code edits until you approve the design. Then an implementer agent on a cheaper model writes the code in the task's own git worktree. It is told to commit and push after every scenario that passes, and the gates refuse work that exists only on your machine. A workflow runs several leads at once, each in its own worktree.`
+      with:
+      `Until you approve the design, an edit guard refuses the agents' edit and write tool calls in the task's worktree, except in the OpenSpec folder, the backlog and the task's own state. Then an implementer agent on a cheaper model writes the code in the task's own git worktree. It is told to commit and push after each scenario that passes, and the gates refuse to move on while work exists only on your machine. A workflow runs several leads at once, each in its own worktree.`
+  16. Replace:
+      `In a Spec task, the build gate runs every scenario's check again before the pull request is marked ready, and the monitor gate checks them again on the final code. The gates refuse while a check fails, while work exists only on your machine, or when the approved specs changed after approval.`
+      with:
+      `In a Spec task, the build gate requires every scenario's check to pass on the pushed code before the pull request is marked ready, and the monitor gate requires the same on the final code. A check that already passed on the same code is not run again. The gates refuse while a check fails, while work exists only on your machine, or when the approved specs changed after approval.`
+  17. Replace:
+      `Review ends only when no blocking finding is open. A babysitter agent keeps the pull request green. For a single task, the app asks you whether to merge once the pull request is ready. In a workflow, your approval of the plan is the standing approval to merge each lead's ready, passing pull request. A push guard refuses pushes to a branch whose pull request is merged or closed.`
+      with:
+      `The task cannot move to monitor while a blocking finding is open. In monitor, a babysitter agent works to keep the pull request green. For a single task, the app asks you whether to merge once the pull request is ready. In a workflow, your approval of the plan is the standing approval to merge each lead's pull request once it is ready, passing and free of open blocking findings. A push guard refuses git pushes from the task's threads to a branch whose pull request is merged or closed.`
+  18. Replace:
+      `In the monitor stage the lead checks the pull request again after each turn. When a task is merged, its workers stop and its backlog task is marked Done. A single task then offers to archive itself, and a workflow archives its finished leads on its own and starts the next subtasks with no person in the path.`
+      with:
+      `In the monitor stage the app checks after each of the lead's turns whether the pull request is ready to merge. When a task reaches done, the app stops its workers and tries to set its linked backlog task to Done after a merge. A single task then offers to archive itself. A workflow archives its finished leads on its own and starts the next subtasks without a person starting them.`
+  19. Replace:
+      `Start thread opens a new thread with the task already named in the message box.`
+      with:
+      `Start thread opens the New thread screen with "Pick up" and the task's ID and title already typed in the message box.`
+  20. Replace:
+      `Vercel, Cloudflare, OpenRouter and Chrome DevTools are in every thread without an mcp.json.`
+      with:
+      `Vercel, Cloudflare, OpenRouter and Chrome DevTools come with the app, so threads can use them without an mcp.json.`
+  21. Replace:
+      `This fork adds the task lifecycle and epic workflows on top.`
+      with:
+      `This fork adds the task lifecycle and epic workflows on top, among other changes.`
+      Verify: `node test/pi-gui-page.test.js` exits 0, and `grep -c -E "every task|as soon as|Nothing is built|before any code changes|archive themselves|cannot skip one\.|agents alone" src/en/pi-gui/index.njk` prints 0.
+
+- [ ] 10.4 Capture script. In `launch()` in `scripts/capture-pi-gui.mjs`, wrap everything after `electron.launch(...)` in `try`; in `catch (err)`, run `await launched.close().catch(() => {})` and then `throw err` (the NOTE). In phase 2, after expanding the tree and before capturing `workflow-leads.webp`, fail with `the sidebar does not show one Designer thread per lead` unless the sidebar has exactly 2 `.session-row` elements that hold a `.session-row__stage`, and exactly 2 whose `.session-row__title` text starts with `Designer:`. This keeps the `workflow-leads.webp` alt text true on every run. Do not run the capture for this task. Verify: `node --check scripts/capture-pi-gui.mjs` exits 0, and `node scripts/capture-pi-gui.mjs` with `PI_GUI_DIR` unset still exits 1 with its message.
+
+- [ ] 10.5 Run `npm test`, `node test/agent-instructions.test.js`, `node test/docs.test.js` and `npx prettier --check .`, all exit 0. Commit and push.
