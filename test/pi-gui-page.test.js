@@ -145,7 +145,6 @@ function allValues(root) {
   return out;
 }
 
-const ORIGIN = "https://kirsteins.me";
 const ELEMENTS = new Set(
   "html head meta title link body header nav div a main section article p h1 h2 h3 strong em span ul li img pre code footer br".split(
     " ",
@@ -217,23 +216,8 @@ function cssProblems(css, kind) {
 }
 
 function imageName(src) {
-  let url;
-  try {
-    url = new URL(src, "https://kirsteins.me/en/pi-gui/");
-  } catch {
-    return null;
-  }
-  if (url.origin !== ORIGIN) return null;
-  let p;
-  try {
-    p = decodeURIComponent(url.pathname);
-  } catch {
-    return null;
-  }
-  if (!p.startsWith("/img/pi-gui/")) return null;
-  const rest = p.slice("/img/pi-gui/".length);
-  if (rest === "" || rest.includes("/") || rest.includes("\\")) return null;
-  return rest;
+  const m = /^\/img\/pi-gui\/([a-z0-9-]+\.webp)$/.exec(src);
+  return m ? m[1] : null;
 }
 
 function readDom(file) {
@@ -331,14 +315,15 @@ function selfCheck() {
 
   const imageCases = [
     ["/img/pi-gui/hero.webp", "hero.webp"],
-    ["/img/pi-gui/hero.webp?v=2", "hero.webp"],
-    ["../../img/pi-gui/hero.webp", "hero.webp"],
     ["/img/pi-gui/../hero.webp", null],
     ["/img/pi-gui/%2e%2e/hero.webp", null],
     ["/img/pi-gui/sub/hero.webp", null],
     ["/img/pi-gui/hero%2Fx.webp", null],
     ["https://example.com/img/pi-gui/hero.webp", null],
     ["//example.com/img/pi-gui/hero.webp", null],
+    ["../../img/pi-gui/hero.webp", null],
+    ["/img/pi-gui/hero.webp?v=2", null],
+    ["&#47;img/pi-gui/hero.webp", null],
   ];
   for (const [src, want] of imageCases) {
     if (imageName(src) !== want) fail(`imageName(${src}) gave ${imageName(src)}, expected ${want}`);
@@ -456,6 +441,10 @@ function images() {
   const els = readDom("en/pi-gui/index.html");
   check(els !== null, "_site/en/pi-gui/index.html exists");
   if (els === null) return;
+  const hasBase = allElements(parse(readRaw("en/pi-gui/index.html"))).some(
+    (el) => el.tagName === "base",
+  );
+  check(!hasBase, hasBase ? "the page has a base element" : "the page has no base element");
   const imgs = byTag(els, "img");
   const files = imgs.map((img) => imageName(attrOf(img, "src") || ""));
   check(
