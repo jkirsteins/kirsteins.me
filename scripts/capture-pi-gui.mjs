@@ -259,37 +259,42 @@ async function main() {
       cwd: path.join(piGuiDir, "apps/desktop"),
       env: buildEnv(runDir, demo, profileDir),
     });
-    let win;
-    for (let i = 0; i < 300 && !win; i++) {
-      win = launched.windows().find((w) => w.url() && w.url() !== "about:blank");
-      if (!win) await new Promise((r) => setTimeout(r, 100));
-    }
-    if (!win) throw new Error("the app window did not open");
-    await win.waitForLoadState("domcontentloaded");
-    await win.waitForFunction(() => Boolean(window.piApp), undefined, { timeout: 30_000 });
-    await launched.evaluate(({ BrowserWindow }) =>
-      BrowserWindow.getAllWindows()[0]?.setContentSize(1440, 900),
-    );
-    await win.evaluate(
-      (w) => localStorage.setItem("pi-gui.sidebar-width", String(w)),
-      SIDEBAR_WIDTH,
-    );
-    await win.reload();
-    await win.waitForFunction(() => Boolean(window.piApp), undefined, { timeout: 30_000 });
-    await win.waitForTimeout(2000);
-    const dpr = await win.evaluate(() => window.devicePixelRatio);
-    if (dpr !== 2) throw new Error(`devicePixelRatio is ${dpr}, expected 2`);
-    const probe = await win.evaluate(`(() => {
+    try {
+      let win;
+      for (let i = 0; i < 300 && !win; i++) {
+        win = launched.windows().find((w) => w.url() && w.url() !== "about:blank");
+        if (!win) await new Promise((r) => setTimeout(r, 100));
+      }
+      if (!win) throw new Error("the app window did not open");
+      await win.waitForLoadState("domcontentloaded");
+      await win.waitForFunction(() => Boolean(window.piApp), undefined, { timeout: 30_000 });
+      await launched.evaluate(({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows()[0]?.setContentSize(1440, 900),
+      );
+      await win.evaluate(
+        (w) => localStorage.setItem("pi-gui.sidebar-width", String(w)),
+        SIDEBAR_WIDTH,
+      );
+      await win.reload();
+      await win.waitForFunction(() => Boolean(window.piApp), undefined, { timeout: 30_000 });
+      await win.waitForTimeout(2000);
+      const dpr = await win.evaluate(() => window.devicePixelRatio);
+      if (dpr !== 2) throw new Error(`devicePixelRatio is ${dpr}, expected 2`);
+      const probe = await win.evaluate(`(() => {
       const collect = ${collectText.toString()};
       const div = document.createElement("div");
       div.innerHTML = '<span>alpha</span><textarea placeholder="beta"></textarea><input title="gamma">';
       div.querySelector("textarea").value = "delta";
       return collect(div);
     })()`);
-    if (!["alpha", "beta", "gamma", "delta"].every((w) => probe.includes(w))) {
-      throw new Error("the personal-text collector missed rendered text");
+      if (!["alpha", "beta", "gamma", "delta"].every((w) => probe.includes(w))) {
+        throw new Error("the personal-text collector missed rendered text");
+      }
+      return { app: launched, page: win };
+    } catch (err) {
+      await launched.close().catch(() => {});
+      throw err;
     }
-    return { app: launched, page: win };
   }
 
   const windowText = () => page.evaluate(`(${collectText.toString()})(document.documentElement)`);
@@ -570,6 +575,17 @@ async function main() {
     }
     await page.mouse.move(900, 450);
     await page.waitForTimeout(1500);
+    const leadCount = await page
+      .locator(".session-row", { has: page.locator(".session-row__stage") })
+      .count();
+    const designerCount = await page
+      .locator(".session-row__title")
+      .evaluateAll(
+        (els) => els.filter((el) => el.textContent.trim().startsWith("Designer:")).length,
+      );
+    if (leadCount !== 2 || designerCount !== 2) {
+      throw new Error("the sidebar does not show one Designer thread per lead");
+    }
     const sessionRows = page.locator(".session-row");
     await capture("workflow-leads", {
       locators: [sessionRows.first(), sessionRows.last()],
