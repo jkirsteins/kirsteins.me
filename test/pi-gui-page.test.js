@@ -204,6 +204,26 @@ const sheetPath = (href, base) => {
   }
 };
 
+function imageName(src) {
+  let url;
+  try {
+    url = new URL(src, "https://kirsteins.me/en/pi-gui/");
+  } catch {
+    return null;
+  }
+  if (url.origin !== ORIGIN) return null;
+  let p;
+  try {
+    p = decodeURIComponent(url.pathname);
+  } catch {
+    return null;
+  }
+  if (!p.startsWith("/img/pi-gui/")) return null;
+  const rest = p.slice("/img/pi-gui/".length);
+  if (rest === "" || rest.includes("/") || rest.includes("\\")) return null;
+  return rest;
+}
+
 function readDom(file) {
   const raw = readRaw(file);
   return raw === null ? null : renderedElements(parse(raw));
@@ -285,6 +305,20 @@ function selfCheck() {
   const decoy =
     '<style>/* @import "/css/style.css"; */ a::after { content: "@import \'/css/style.css\'"; } @importer "/css/style.css";</style>';
   if (stylesheetPaths(decoy, page, none).has("/css/style.css")) fail("decoy @import was counted");
+  const imageCases = [
+    ["/img/pi-gui/hero.webp", "hero.webp"],
+    ["/img/pi-gui/hero.webp?v=2", "hero.webp"],
+    ["../../img/pi-gui/hero.webp", "hero.webp"],
+    ["/img/pi-gui/../hero.webp", null],
+    ["/img/pi-gui/%2e%2e/hero.webp", null],
+    ["/img/pi-gui/sub/hero.webp", null],
+    ["/img/pi-gui/hero%2Fx.webp", null],
+    ["https://example.com/img/pi-gui/hero.webp", null],
+    ["//example.com/img/pi-gui/hero.webp", null],
+  ];
+  for (const [src, want] of imageCases) {
+    if (imageName(src) !== want) fail(`imageName(${src}) gave ${imageName(src)}, expected ${want}`);
+  }
   const only = [
     ...stylesheetPaths('<link rel="stylesheet" href="/css/pi-gui.css">', page, () => ""),
   ];
@@ -410,16 +444,20 @@ function images() {
   check(els !== null, "_site/en/pi-gui/index.html exists");
   if (els === null) return;
   const imgs = byTag(els, "img");
-  const files = imgs.map((img) => path.basename(attrOf(img, "src") || ""));
+  const files = imgs.map((img) => imageName(attrOf(img, "src") || ""));
   check(
     imgs.length === IMAGES.length && IMAGES.every((f) => files.includes(f)),
     `page has exactly the nine images (found: ${files.join(", ") || "none"})`,
   );
   for (const img of imgs) {
     const src = attrOf(img, "src") || "";
-    const name = path.basename(src);
-    const file = path.join(siteDir, src);
-    const exists = src.startsWith("/img/pi-gui/") && fs.existsSync(file);
+    const name = imageName(src);
+    if (name === null) {
+      check(false, `${src}: does not resolve to a file in /img/pi-gui/`);
+      continue;
+    }
+    const file = path.join(siteDir, "img/pi-gui", name);
+    const exists = fs.existsSync(file) && fs.statSync(file).isFile();
     check(exists, `${name}: src points to an existing file`);
     check((attrOf(img, "alt") || "").trim().length > 0, `${name}: alt is not empty`);
     if (!exists) continue;
@@ -431,7 +469,7 @@ function images() {
   }
   const firstH2 = els.findIndex((el) => el.tagName === "h2");
   const heroAt = els.findIndex(
-    (el) => el.tagName === "img" && path.basename(attrOf(el, "src") || "") === "hero.webp",
+    (el) => el.tagName === "img" && imageName(attrOf(el, "src") || "") === "hero.webp",
   );
   check(heroAt >= 0 && (firstH2 < 0 || heroAt < firstH2), "hero.webp comes before the first h2");
   for (const [file, heading] of PLACEMENT) {
@@ -441,7 +479,7 @@ function images() {
       for (const el of els.slice(at + 1)) {
         if (el.tagName === "h2" || el.tagName === "h3") break;
         if (el.tagName === "img") {
-          first = path.basename(attrOf(el, "src") || "");
+          first = imageName(attrOf(el, "src") || "");
           break;
         }
       }
