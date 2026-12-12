@@ -8,7 +8,7 @@ const root = path.resolve(__dirname, "..");
 const siteDir = path.join(root, "_site");
 const piGui = JSON.parse(fs.readFileSync(path.join(root, "src/_data/piGui.json"), "utf8"));
 
-const SECTIONS = ["content", "layout", "images", "home"];
+const SECTIONS = ["content", "layout", "images", "unlisted"];
 const PLAYBOOK = "https://claude.com/resources/articles/the-ai-native-sdlc-playbook";
 const OUTLINE = [
   ["Code Is No Longer the Bottleneck", []],
@@ -59,6 +59,7 @@ if (arg !== undefined && !SECTIONS.includes(arg)) {
   process.exit(1);
 }
 
+fs.rmSync(siteDir, { recursive: true, force: true });
 try {
   execSync("npx @11ty/eleventy", { cwd: root, stdio: "pipe" });
 } catch (err) {
@@ -339,7 +340,7 @@ function selfCheck() {
 
 selfCheck();
 
-const pages = { content, layout, images, home };
+const pages = { content, layout, images, unlisted };
 
 function content() {
   console.log("content:");
@@ -496,31 +497,50 @@ function images() {
   );
 }
 
-function home() {
-  console.log("home:");
-  for (const lang of ["en", "lv", "fr"]) {
-    const els = readDom(`${lang}/index.html`);
-    check(els !== null, `_site/${lang}/index.html exists`);
-    if (els === null) continue;
-    const strings = JSON.parse(
-      fs.readFileSync(path.join(root, `src/_data/i18n/${lang}.json`), "utf8"),
-    );
-    const description = strings.pigui_description;
-    check(Boolean(description), `${lang}.json has pigui_description`);
-    const ok = byTag(els, "li").some((li) =>
-      byTag(renderedElements(li), "a").some(
-        (a) =>
-          attrOf(a, "href") === "/en/pi-gui/" &&
-          textOf(a) === piGui.name &&
-          Boolean(description) &&
-          textOf(li).includes(description),
-      ),
-    );
-    check(
-      ok,
-      `${lang} home lists a link to /en/pi-gui/ named "${piGui.name}" with its description`,
-    );
+function unlisted() {
+  console.log("unlisted:");
+  const PAGE = "en/pi-gui/index.html";
+  const files = [];
+  const walk = (d) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      const p = path.join(d, e.name);
+      if (e.isDirectory()) walk(p);
+      else files.push(path.relative(siteDir, p).split(path.sep).join("/"));
+    }
+  };
+  if (fs.existsSync(siteDir)) walk(siteDir);
+  for (const f of files) {
+    check(/\.(html|css|webp|png)$/.test(f) || f === "CNAME", `allowed file type: ${f}`);
   }
+  const robotsOf = (els) =>
+    els.filter((e) => e.tagName === "meta" && (attrOf(e, "name") || "").toLowerCase() === "robots");
+  for (const f of files.filter((name) => name.endsWith(".html"))) {
+    const raw = fs.readFileSync(path.join(siteDir, f), "utf8");
+    const els = allElements(parse(raw));
+    if (f === PAGE) {
+      const r = robotsOf(els);
+      check(
+        r.length === 1 && attrOf(r[0], "content") === "noindex",
+        `${f}: exactly one robots meta with content "noindex"`,
+      );
+      continue;
+    }
+    check(!raw.toLowerCase().includes("/en/pi-gui"), `${f}: no text "/en/pi-gui"`);
+    const dir = path.posix.dirname(f);
+    const base = `https://kirsteins.me/${dir === "." ? "" : `${dir}/`}`;
+    const bad = els
+      .filter((e) => e.tagName === "a" && attrOf(e, "href") !== null)
+      .filter((e) => {
+        try {
+          return new URL(attrOf(e, "href"), base).pathname.toLowerCase().startsWith("/en/pi-gui");
+        } catch {
+          return false;
+        }
+      });
+    check(bad.length === 0, `${f}: no link to /en/pi-gui/`);
+    check(robotsOf(els).length === 0, `${f}: no robots meta`);
+  }
+  check(files.includes(PAGE), `${PAGE} exists`);
 }
 
 for (const name of arg ? [arg] : SECTIONS) pages[name]();
