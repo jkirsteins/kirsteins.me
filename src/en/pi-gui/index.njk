@@ -57,7 +57,7 @@ eleventyComputed:
       <article class="feature">
         <div class="feature__text">
           <h3>You Approve the Contract</h3>
-          <p>Moving to build shows the design as a card, with a tab for the proposal and one for the specs, plus a tab for the design document when the change has one. Expand a scenario to see the command that verifies it. The task does not move to build until you confirm. If the contract has to change during review, the lead can record the change without leaving review, and you approve it on a card that shows only what changed since your approval.</p>
+          <p>In a Spec task, moving to build shows the design as a card, with a tab for the proposal and one for the specs, plus a tab for the design document when the change has one. Expand a scenario to see the command that verifies it. In a Plan task, the card shows the whole plan instead. The task does not move to build until you confirm. If the contract has to change during review, the lead can record the change without leaving review, and you approve it on a card that shows only what changed since your approval.</p>
         </div>
         {{ shot("design-approval.webp", "The design approval card on its Specs tab, with a scenario expanded to show the command that verifies it.") }}
       </article>
@@ -80,7 +80,7 @@ eleventyComputed:
       <article class="feature">
         <div class="feature__text">
           <h3>A Board Shows Every Subtask</h3>
-          <p>The workflow thread shows a board. Subtasks are grouped into steps by what they wait on, and each row says Running, Needs you, Waiting on, Ready - queued, Blocked, Done or Failed. A summary counts what is done and how many slots are in use, and a banner lists each subtask that needs you or failed. When several designs are ready, one button approves them all.</p>
+          <p>The workflow thread shows a board. Subtasks are grouped into steps by what they wait on, and each row says Running, Needs you, Waiting on, Ready - queued, Blocked, Done or Failed. A summary counts what is done and how many slots are in use, and a banner lists each subtask that needs you or failed. When several leads' Spec designs wait for approval, one button approves them all.</p>
         </div>
         {{ shot("workflow-board.webp", "The workflow board with the subtasks grouped into two steps. Two subtasks are running, and the third waits on one of them.") }}
       </article>
@@ -88,7 +88,7 @@ eleventyComputed:
         <div class="feature__text">
           <h3>Each Subtask Gets Its Own Lead</h3>
           <p>While the workflow thread is not archived, a subtask gets a normal task lead once every subtask it waits on is merged and the workflow has a free slot. If the lead cannot start, the subtask fails. The lead starts in a new worktree, branched from the newest commit of the base branch on origin. It runs the full lifecycle and sits under the workflow thread in the sidebar. The workflow agent answers the leads' questions, and it is told to ask you when it should not decide alone. Each answer shows in the workflow thread with who decided and why. Cards that need you, such as design approvals, show in the workflow thread with the subtask's name.</p>
-          <p>Once a lead's pull request is ready, has no conflicts and no failing or pending checks, and its review has no open blocking finding, the app tells the lead to merge it on the standing approval you gave the plan. Once a merged lead is idle, the app archives it with its workers. A lead that ends as completed, because its work is already on the base branch, counts as merged: the subtasks that wait on it can start, and the workflow thread is told. A subtask fails when its lead is closed or cannot start. The subtasks that wait on it stay blocked, and the workflow thread is told to check with you. They stay blocked until that lead reaches done without being closed, or until you approve a change to the plan. By default at most five agent turns run at once across the app. A turn that an agent or a workflow starts waits for a free slot and then starts on its own. Your own messages start at once.</p>
+          <p>Once a lead's pull request is ready, has no conflicts and no failing or pending checks, and its review has no open blocking finding, the app tells the lead to merge it on the standing approval you gave the plan. Once a merged lead is idle, the app archives it with its workers. A lead that ends as completed, because its work is already on the base branch, counts as merged: the subtasks that wait on it can start, and the workflow thread is told. A subtask fails when its lead is closed or cannot start. The subtasks that wait on it stay blocked, and the workflow thread is told to check with you. They stay blocked until that lead reaches done without being closed, or until you approve a change to the plan. The app also limits turns that agents, workflows and schedules start. By default, such a turn waits while five turns already run across the app, and it starts on its own when one ends. You can change the number, or switch the limit off, in Settings > Agent turns. Turns you start yourself do not wait, and they count toward the limit.</p>
         </div>
         {{ shot("workflow-leads.webp", "The sidebar with the workflow thread and, nested under it, the lead of each running subtask with its stage badge and its Designer thread.") }}
       </article>
@@ -107,15 +107,15 @@ eleventyComputed:
       </div>
       <div class="stage">
         <h3>Design</h3>
-        <p>The lead cannot edit files, so a designer agent writes the contract: an OpenSpec change for a Spec task, or a plan for a Plan task. In a Spec change, every scenario names a command that checks it without a human. A script validates the change, a separate model call that sees only the change checks that every check can fail and needs no human, and then you approve it. A plan you read and approve in full.</p>
+        <p>The lead cannot edit files, so a designer agent writes the contract: an OpenSpec change for a Spec task, or a plan for a Plan task. In a Spec change, every scenario names a command that checks it without a human. In a Spec task, a script validates the change, a separate model call that sees only the change checks that every check can fail and needs no human, and then you approve it. In a Plan task, you read and approve the plan in full, with no model check.</p>
       </div>
       <div class="stage">
         <h3>Build</h3>
-        <p>Until you approve the design, an edit guard refuses the agents' edit and write tool calls in the task's worktree, except in the OpenSpec folder, the backlog and the task's own state. Then an implementer agent on a cheaper model writes the code in the task's own git worktree. It is told to commit and push after each scenario that passes, and the gates refuse to move on while work exists only on your machine. A workflow runs several leads at once, each in its own worktree.</p>
+        <p>Until you approve the design, an edit guard refuses the agents' edit and write tool calls in the task's worktree, except in the OpenSpec folder, the backlog and the task's own state. Then an implementer agent on a cheaper model writes the code in the task's own git worktree. In a Spec task, it is told to commit and push after each scenario that passes. In both kinds of task, the gates refuse to move on while work exists only on your machine. A workflow runs several leads at once, each in its own worktree.</p>
       </div>
       <div class="stage">
         <h3>Test</h3>
-        <p>In a Spec task, the build gate requires every scenario's check to pass on the pushed code before the pull request is marked ready, and the monitor gate requires the same on the final code. A check that already passed on the same code is not run again. The gates refuse while a check fails, while work exists only on your machine, or when the approved specs changed after approval.</p>
+        <p>In a Spec task, the build gate requires every scenario's check to pass on the pushed code before the pull request is marked ready, and the monitor gate requires the same on the final code. A check that already passed on the same code is not run again. These gates also refuse when the approved specs changed after approval. A Plan task runs no scenario checks: before its pull request stage, its work only has to be committed, pushed and in an open pull request.</p>
       </div>
       <div class="stage">
         <h3>Deploy</h3>

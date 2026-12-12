@@ -340,7 +340,7 @@ Findings:
 
 - [x] 11.2 Image check (finding 3). In `test/pi-gui-page.test.js`, replace `imageName(src)` with: return the name when `src` matches `^/img/pi-gui/([a-z0-9-]+\.webp)$`, otherwise `null`. In `images`, also fail when `allElements` of the page holds a `base` element (`the page has a base element`). Replace the `imageName` self-check cases: `hero.webp` for `/img/pi-gui/hero.webp`; `null` for `/img/pi-gui/../hero.webp`, `/img/pi-gui/%2e%2e/hero.webp`, `/img/pi-gui/sub/hero.webp`, `/img/pi-gui/hero%2Fx.webp`, `https://example.com/img/pi-gui/hero.webp`, `//example.com/img/pi-gui/hero.webp`, `../../img/pi-gui/hero.webp`, `/img/pi-gui/hero.webp?v=2` and `&#47;img/pi-gui/hero.webp` as a raw string. Why it fails before the fix: with `<base href="https://example.com/">` in the layout, `images` exits 0 today. Verify: `node test/pi-gui-page.test.js images` exits 0; in a scratch copy, adding `<base href="https://example.com/">` to the head of `src/_includes/layouts/pi-gui.njk` makes it exit 1.
 
-- [ ] 11.3 Page copy (findings 4 and 5, and the re-audit). In `src/en/pi-gui/index.njk`, make exactly these replacements, word for word. Each old text occurs once. Keep every heading, link, image and alt text.
+- [x] 11.3 Page copy (findings 4 and 5, and the re-audit). In `src/en/pi-gui/index.njk`, make exactly these replacements, word for word. Each old text occurs once. Keep every heading, link, image and alt text.
   1. Replace:
      `Moving to build shows the design as a card, with a tab for the proposal and one for the specs, plus a tab for the design document when the change has one. Expand a scenario to see the command that verifies it. The task does not move to build until you confirm.`
      with:
