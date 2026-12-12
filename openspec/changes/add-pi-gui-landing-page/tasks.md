@@ -368,3 +368,13 @@ Findings:
      Verify: `node test/pi-gui-page.test.js` exits 0, and `grep -c -E "at most five|Moving to build shows|When several designs" src/en/pi-gui/index.njk` prints 0.
 
 - [x] 11.4 Run `npm test`, `node test/agent-instructions.test.js`, `node test/docs.test.js`, `node test/no-emdash.test.js` and `npx prettier --check .`, all exit 0, and `grep -rn css-imports scripts test` prints nothing. Commit and push. The commit with 11.1 includes the edited `specs/pi-gui-landing-page/spec.md`, `design.md`, `tasks.md` and `reference/allowlist.js`, and the deletion of `reference/css-imports.js`.
+
+## 12. Turn-limit copy
+
+The user closed review-log lines 44 and 45 without a fix, and asked for line 46 to be fixed. Line 46 is accepted: by the turn-slots spec, a held start is granted when a slot frees, not when a turn ends. A running turn frees its slot while a question for the user is open, and a turn can end without freeing a slot for a held start when user-started turns still hold every slot. No scenario and no test changes. No capture run is needed.
+
+- [x] 12.1 In `src/en/pi-gui/index.njk`, replace exactly this text (it occurs once):
+      `By default, such a turn waits while five turns already run across the app, and it starts on its own when one ends.`
+      with:
+      `By default, such a turn waits while all five slots are in use across the app, and it starts on its own when a slot frees up. A turn that waits for your answer to a question holds no slot.`
+      Verify: `node test/pi-gui-page.test.js` exits 0, `grep -c "when one ends" src/en/pi-gui/index.njk` prints 0, and `npm test` exits 0. Commit and push.
