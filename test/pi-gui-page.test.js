@@ -10,24 +10,48 @@ const piGui = JSON.parse(fs.readFileSync(path.join(root, "src/_data/piGui.json")
 
 const SECTIONS = ["content", "layout", "images", "home"];
 const PLAYBOOK = "https://claude.com/resources/articles/the-ai-native-sdlc-playbook";
-const STAGES = ["Plan", "Design", "Build", "Test", "Deploy", "Maintain"];
-const FEATURES = [
-  "Start Every Task as a Spec or a Plan",
-  "Questions Arrive as Cards",
-  "You Approve the Contract",
-  "Each Role Runs on Its Own Model",
-  "The Backlog Lives in the App",
-  "MCP Servers Come Bundled",
+const OUTLINE = [
+  ["Code Is No Longer the Bottleneck", []],
+  [
+    "An AI-Native SDLC, Built In",
+    [
+      "Start Every Task as a Spec or a Plan",
+      "Questions Arrive as Cards",
+      "You Approve the Contract",
+    ],
+  ],
+  [
+    "Whole Epics, Run as Workflows",
+    [
+      "One Approval Starts the Epic",
+      "A Board Shows Every Subtask",
+      "Each Subtask Gets Its Own Lead",
+    ],
+  ],
+  ["The Playbook, Stage by Stage", ["Plan", "Design", "Build", "Test", "Deploy", "Maintain"]],
+  [
+    "Also in the Fork",
+    ["Each Role Runs on Its Own Model", "The Backlog Lives in the App", "MCP Servers Come Bundled"],
+  ],
+  ["Built on pi-gui and pi", []],
+  ["Try It", []],
 ];
-const IMAGES = [
-  "hero.webp",
-  "task-kind.webp",
-  "question-card.webp",
-  "design-approval.webp",
-  "workers.webp",
-  "backlog.webp",
-  "mcp-servers.webp",
+const SECTION_IDS = {
+  "An AI-Native SDLC, Built In": "sdlc",
+  "Whole Epics, Run as Workflows": "workflows",
+};
+// Each feature image and the heading it belongs under.
+const PLACEMENT = [
+  ["task-kind.webp", "Start Every Task as a Spec or a Plan"],
+  ["question-card.webp", "Questions Arrive as Cards"],
+  ["design-approval.webp", "You Approve the Contract"],
+  ["workflow-plan.webp", "One Approval Starts the Epic"],
+  ["workflow-board.webp", "A Board Shows Every Subtask"],
+  ["workflow-leads.webp", "Each Subtask Gets Its Own Lead"],
+  ["backlog.webp", "The Backlog Lives in the App"],
+  ["mcp-servers.webp", "MCP Servers Come Bundled"],
 ];
+const IMAGES = ["hero.webp", ...PLACEMENT.map(([file]) => file)];
 
 const arg = process.argv[2];
 if (arg !== undefined && !SECTIONS.includes(arg)) {
@@ -259,9 +283,35 @@ function content() {
   check(htmlEl && attrOf(htmlEl, "lang") === "en", 'has lang="en"');
   const h1s = byTag(els, "h1").map(textOf);
   check(h1s.length === 1 && h1s[0] === piGui.name, `one h1 reading "${piGui.name}"`);
-  const heads = byTag(els, "h1", "h2", "h3").map(textOf);
-  for (const stage of STAGES) check(heads.includes(stage), `heading for stage ${stage}`);
-  for (const feature of FEATURES) check(heads.includes(feature), `heading "${feature}"`);
+  const outline = [];
+  for (const el of byTag(els, "h2", "h3")) {
+    if (el.tagName === "h2") outline.push([textOf(el), [], attrOf(el, "id")]);
+    else if (outline.length) outline[outline.length - 1][1].push(textOf(el));
+  }
+  check(
+    JSON.stringify(outline.map((o) => o[0])) === JSON.stringify(OUTLINE.map((o) => o[0])),
+    `h2 headings in order (found: ${outline.map((o) => o[0]).join(" | ")})`,
+  );
+  for (const [h2, h3s] of OUTLINE) {
+    const got = outline.find((o) => o[0] === h2);
+    check(
+      got && JSON.stringify(got[1]) === JSON.stringify(h3s),
+      `h3 headings under "${h2}" (found: ${got ? got[1].join(" | ") : "no such h2"})`,
+    );
+    if (SECTION_IDS[h2]) {
+      check(got && got[2] === SECTION_IDS[h2], `h2 "${h2}" has id="${SECTION_IDS[h2]}"`);
+    }
+  }
+  const firstH2 = els.findIndex((el) => el.tagName === "h2");
+  const beforeH2 = firstH2 < 0 ? els : els.slice(0, firstH2);
+  const sdlcAt = beforeH2.findIndex((el) => el.tagName === "a" && attrOf(el, "href") === "#sdlc");
+  const wfAt = beforeH2.findIndex(
+    (el, i) => i > sdlcAt && el.tagName === "a" && attrOf(el, "href") === "#workflows",
+  );
+  check(
+    sdlcAt >= 0 && wfAt > sdlcAt,
+    "hero links to #sdlc and then #workflows before the first h2",
+  );
   const hrefs = byTag(els, "a").map((a) => attrOf(a, "href"));
   for (const url of [
     PLAYBOOK,
@@ -335,7 +385,7 @@ function images() {
   const files = imgs.map((img) => path.basename(attrOf(img, "src") || ""));
   check(
     imgs.length === IMAGES.length && IMAGES.every((f) => files.includes(f)),
-    `page has exactly the seven images (found: ${files.join(", ") || "none"})`,
+    `page has exactly the nine images (found: ${files.join(", ") || "none"})`,
   );
   for (const img of imgs) {
     const src = attrOf(img, "src") || "";
@@ -350,6 +400,25 @@ function images() {
       Number(attrOf(img, "width")) === width / 2 && Number(attrOf(img, "height")) === height / 2,
       `${name}: shown at ${width / 2}x${height / 2}, half of ${width}x${height}`,
     );
+  }
+  const firstH2 = els.findIndex((el) => el.tagName === "h2");
+  const heroAt = els.findIndex(
+    (el) => el.tagName === "img" && path.basename(attrOf(el, "src") || "") === "hero.webp",
+  );
+  check(heroAt >= 0 && (firstH2 < 0 || heroAt < firstH2), "hero.webp comes before the first h2");
+  for (const [file, heading] of PLACEMENT) {
+    const at = els.findIndex((el) => ["h2", "h3"].includes(el.tagName) && textOf(el) === heading);
+    let first = null;
+    if (at >= 0) {
+      for (const el of els.slice(at + 1)) {
+        if (el.tagName === "h2" || el.tagName === "h3") break;
+        if (el.tagName === "img") {
+          first = path.basename(attrOf(el, "src") || "");
+          break;
+        }
+      }
+    }
+    check(first === file, `${file} is the first image after "${heading}" (found: ${first})`);
   }
   const dir = path.join(root, "src/img/pi-gui");
   const present = fs.existsSync(dir) ? fs.readdirSync(dir).sort() : [];
