@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The product page for the user's fork of pi-gui on kirsteins.me. It leads with the fork's two main features, the built-in AI-native SDLC and epic workflows, maps the playbook's stages to them, shows each feature with a real screenshot, credits pi-gui and pi, and links to the source.
+The product page for the user's fork of pi-gui on kirsteins.me. It leads with the fork's two main features, the built-in AI-native SDLC and epic workflows, maps the playbook's stages to them, shows each feature with a real screenshot, credits pi-gui and pi, and links to the source. Until the launch, the page is unlisted.
 
 ## ADDED Requirements
 
@@ -53,12 +53,15 @@ The page SHALL show a hero screenshot and one screenshot for each of its eight i
 - **AND** `src/img/pi-gui/` holds no other file
 - **Verified by:** `node test/pi-gui-page.test.js images`
 
-### Requirement: The home pages link to the page
+### Requirement: The page is unlisted
 
-The English, Latvian and French home pages SHALL each list the product in their project list, with a link to `/en/pi-gui/` whose text is the product name from `src/_data/piGui.json`, followed by a description from that language's i18n file.
+The page SHALL be reachable at `/en/pi-gui/` but listed nowhere: no other built page SHALL link to it, the build SHALL produce no sitemap, feed, `robots.txt` or other listing file, and the page SHALL ask search engines not to index it. No other page SHALL carry that request.
 
-#### Scenario: Each home page links to the page with the product name
+#### Scenario: Nothing links to the page and only the page asks not to be indexed
 
 - **WHEN** the site is built
-- **THEN** each of `_site/en/index.html`, `_site/lv/index.html` and `_site/fr/index.html` has a rendered list item with a rendered link to `/en/pi-gui/` whose rendered text is the `name` from `src/_data/piGui.json`, and the item's rendered text contains that language's `pigui_description` string
-- **Verified by:** `node test/pi-gui-page.test.js home`
+- **THEN** every file in `_site/` ends in `.html`, `.css`, `.webp` or `.png`, or is the file `CNAME`
+- **AND** no HTML file in `_site/` other than `_site/en/pi-gui/index.html` contains the text `/en/pi-gui`, ignoring letter case, and none has an `a` element, parsed as HTML with `template` content included, whose decoded `href`, resolved against that file's URL on `https://kirsteins.me`, has a path that starts with `/en/pi-gui`
+- **AND** `_site/en/pi-gui/index.html` has exactly one `meta` element whose `name` is `robots`, ignoring letter case, and its `content` is exactly `noindex`
+- **AND** no other HTML file in `_site/` has a `meta` element whose `name` is `robots`, ignoring letter case
+- **Verified by:** `node test/pi-gui-page.test.js unlisted`

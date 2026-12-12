@@ -32,7 +32,7 @@ The page is `src/en/pi-gui/index.njk` and builds to `/en/pi-gui/`. RULES.md puts
 
 ### 2. Own layout and stylesheet
 
-The page uses `src/_includes/layouts/pi-gui.njk` and `src/css/pi-gui.css`, as built. The layout is a full HTML document with `<html lang="{{ lang }}">`, `<title>`, `<meta name="description">`, one `<link rel="stylesheet" href="/css/pi-gui.css">` and no other stylesheet, `<body data-layout="pi-gui">`, a slim top bar linking to `/en/`, `<main>` and the site footer text.
+The page uses `src/_includes/layouts/pi-gui.njk` and `src/css/pi-gui.css`, as built. The layout is a full HTML document with `<html lang="{{ lang }}">`, `<title>`, `<meta name="description">`, `<meta name="robots" content="noindex">` (Decision 5), one `<link rel="stylesheet" href="/css/pi-gui.css">` and no other stylesheet, `<body data-layout="pi-gui">`, a slim top bar linking to `/en/`, `<main>` and the site footer text.
 
 The rework adds one block to the stylesheet: the hero's two pillar links. They sit side by side above 900 px and stacked below. Each is a card with a 1px border `#e3e3df`, radius 12px, padding 1.25rem, a bold title line and a muted text line. On hover the border takes the accent colour. The stylesheet must not use `display: none` or `visibility: hidden` anywhere (the layout scenario checks this), so nothing on the page can be hidden by a CSS rule.
 
@@ -42,15 +42,16 @@ The rework adds one block to the stylesheet: the hero's two pillar links. They s
 
 ### 4. Where the copy lives
 
-The page copy stays in `src/en/pi-gui/index.njk`. The home page descriptions are the i18n key `pigui_description`.
+The page copy stays in `src/en/pi-gui/index.njk`. While the page is unlisted (Decision 5) it has no i18n strings of its own.
 
-### 5. Home page links in all three languages
+### 5. Unlisted until the launch
 
-The list items stay as built. The descriptions change so they name both lead features:
+Merging to `main` publishes the site on GitHub Pages, which has no preview copies. The user chose to merge now and publish the page unlisted: it is reachable at `/en/pi-gui/` for anyone who has the URL, nothing on the site links to it, and search engines are asked to skip it. The home page links come back in a later launch pass, together with the rename.
 
-- en: `a desktop app for coding agents that enforces an AI-native development lifecycle and runs whole epics as workflows.`
-- lv: `darbvirsmas lietotne programmēšanas aģentiem, kas liek ievērot mākslīgajam intelektam pielāgotu izstrādes ciklu un izpilda veselus epikus kā darbplūsmas.`
-- fr: `une application de bureau pour agents de programmation qui impose un cycle de développement adapté à l'IA et exécute des epics entiers sous forme de workflows.`
+- The English, Latvian and French home pages and the three i18n files go back to their content on `origin/main`. This removes the three list items and the `pigui_description` key, which nothing else uses (checked with `grep`), so no unused string is left behind (RULES.md: no TODO debt).
+- The pi-gui layout adds `<meta name="robots" content="noindex" />` right after its description `meta`. No other layout has it. The layout allowlist (Decision 10) already allows `name` and `content` on `meta`, so it needs no change; a scratch build with the new `meta` passed the `layout` and `content` sections as they are (Spike U).
+- The build makes no sitemap, feed, `robots.txt` or index of pages today: `eleventy.config.js` has only the two article collections, and the home pages list only articles. The `unlisted` check keeps it that way by allowing only `.html`, `.css`, `.webp` and `.png` files and `CNAME` in `_site/`. A `robots.txt` with a `Disallow` line is not used, because it would name the page's URL in a public file.
+- The page copy has no text that assumes a link from the home pages. Its top bar links to `/en/`, which is allowed: the rule is about links to the page, not from it.
 
 ### 6. Images
 
@@ -149,7 +150,7 @@ As built: `personalIdentity()`, `findPersonalText()`, and `collectText()`, which
 
 ### 10. Page test
 
-`test/pi-gui-page.test.js [content|layout|images|home]` parses the built HTML with `parse5` 7.x, as built. The rework closes two classes of gap the reviewer found.
+`test/pi-gui-page.test.js [content|layout|images|unlisted]` deletes `_site/` and then builds the site, so files left from earlier builds cannot affect it. It parses the built HTML with `parse5` 7.x, as built. The rework closes two classes of gap the reviewer found.
 
 **Rendered content.** One predicate decides what renders, and both the element walk and the text walk use it, so hidden text inside a visible element no longer counts. `isRendered(node)` is false for comments, for the elements `script`, `style`, `template`, `noscript` and `textarea`, for any element with a `hidden` attribute, and for any element whose `style` attribute, lowercased and with all whitespace removed, contains `display:none` or `visibility:hidden`. `renderedElements(root)` walks `childNodes` depth first and skips every node that is not rendered, with its subtree. `textOf(node)` joins the `#text` values under `node` reached by the same walk, then trims. `template` content lives in `node.content` in parse5, so neither walk reaches it. A CSS rule in a stylesheet can also hide content. A parser cannot evaluate CSS, so the layout scenario instead forbids `display: none` and `visibility: hidden` in `pi-gui.css`.
 
@@ -298,6 +299,7 @@ New spikes ran on 2026-12-12 in `/tmp/pigui-r3/`, outside both worktrees, agains
 - **Q. Expanding the tree.** After a relaunch of the spike profile, clicking the first "Expand children of ..." button until none was left showed "Designer: ..." rows under each lead. Clicking a saved list of buttons failed, because each click re-renders the rows.
 - **R. Cost.** The run read the Claude plan's 7-day limit at 31% at the end of the task phase and at 31% at the end of the workflow phase. No 5-hour reading came back. Over both phases the 7 sessions used 12,688 output tokens, 112 uncached input tokens, 1,532,234 cache-read tokens and 192,840 cache-write tokens. The task phase and the workflow phase each used about half. One full capture is therefore expected to cost about 1% of the 7-day limit, and to take 3 to 5 minutes of model time on top of the install and build.
 - **T. Allowlist (2026-12-12, review fix round 2 after the redesign).** The elements and attributes of the four built pages, read with parse5, are exactly the allowlist in Decision 10. A prototype of `pageProblems` and `cssProblems` (copied to `reference/allowlist.js`) found no problem in the built `en/pi-gui`, `en`, `lv` and `fr` pages, `pi-gui.css` and `style.css`, and found at least one problem in each of the 20 page injections and 14 stylesheet cases listed in tasks.md 11.1, including a lone `@`, which returned at once.
+- **U. Unlisted page (2026-12-12).** In a scratch copy (`/tmp/pigui-r3/u/`), with the three home list items removed and the robots `meta` added to the layout, a prototype of the `unlisted` check (`/tmp/pigui-r3/unlisted.cjs`) passed on a fresh build, and the `layout` and `content` sections passed unchanged. It failed on each of: a link to `/en/pi-gui/` added to the English home page; a relative link `../en/pi-gui/` on the Latvian one; a `sitemap.xml` in `_site/`; the robots `meta` removed from the page; a second robots `meta` on the page; a `ROBOTS` `meta` on the French home page; and a link inside a `template` in the root redirect page. The English home page source after the removal was identical to `origin/main`.
 
 ## Risks / Trade-offs
 
@@ -309,8 +311,8 @@ New spikes ran on 2026-12-12 in `/tmp/pigui-r3/`, outside both worktrees, agains
 - [Claude Code's user settings still load in the bridge] -> They cannot be turned off without a second login (Spike A). The personal-text check guards every image.
 - [The run leaves Claude Code session files for the temporary paths in `~/.claude/projects/`] -> They hold only the demo run.
 - [CSS rules in `pi-gui.css` could hide a heading that the parser counts] -> The layout scenario forbids `display: none` and `visibility: hidden` in that file. Other tricks (zero size, off-screen positioning) are not checked; they would also need a reviewer to miss them in a small stylesheet.
-- [The page goes live on merge] -> The user merges only after the rename.
+- [The page goes live on merge, under the current name] -> It is unlisted and asks not to be indexed (Decision 5). Anyone with the URL can still read it, and a search engine may still list it if another site links to it; `noindex` is a request, not a lock. The user accepted this.
 
 ## Open Questions
 
-- The Latvian and French home page descriptions in Decision 5 are drafts. The user can reword them without changing anything else.
+- None.

@@ -44,7 +44,7 @@ Runs a build verification test — ensures the site builds and all expected page
 
 ## pi-gui Page
 
-The product page for the pi-gui fork is `src/en/pi-gui/index.njk`, built to `/en/pi-gui/`. It uses its own layout (`src/_includes/layouts/pi-gui.njk`) and stylesheet (`src/css/pi-gui.css`). The product name and repository links are in `src/_data/piGui.json`, so a rename starts there. The nine screenshots are in `src/img/pi-gui/`; `src/_data/piGuiImages.js` reads their sizes.
+The product page for the pi-gui fork is `src/en/pi-gui/index.njk`, built to `/en/pi-gui/`. It uses its own layout (`src/_includes/layouts/pi-gui.njk`) and stylesheet (`src/css/pi-gui.css`). The product name and repository links are in `src/_data/piGui.json`, so a rename starts there. The nine screenshots are in `src/img/pi-gui/`; `src/_data/piGuiImages.js` reads their sizes. The page is published unlisted: nothing links to it and it asks search engines not to index it. The launch pass adds the home page links.
 
 To capture the screenshots again, for example after a rename:
 
