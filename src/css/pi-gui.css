@@ -104,6 +104,38 @@ p {
   margin-bottom: 3rem;
 }
 
+.pillars {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+  max-width: 52rem;
+  margin: 0 auto 2rem;
+  text-align: left;
+}
+
+.pillar {
+  display: block;
+  padding: 1.25rem;
+  border: 1px solid #e3e3df;
+  border-radius: 12px;
+  color: #16181d;
+  text-decoration: none;
+}
+
+.pillar:hover {
+  border-color: #c2410c;
+}
+
+.pillar strong {
+  display: block;
+  margin-bottom: 0.25rem;
+}
+
+.pillar span {
+  display: block;
+  color: #5b616e;
+}
+
 .button {
   display: inline-block;
   padding: 0.7rem 1.4rem;
@@ -188,6 +220,10 @@ pre {
 }
 
 @media (min-width: 900px) {
+  .pillars {
+    grid-template-columns: 1fr 1fr;
+  }
+
   .stages {
     grid-template-columns: repeat(3, 1fr);
   }

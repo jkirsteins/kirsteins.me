@@ -11,5 +11,5 @@
   "email_label": "courriel",
   "vgw_description": "un suivi d'entraînements pour iPhone et Apple Watch, synchronisé avec Apple Health et Strava.",
   "webometer_description": "une extension Safari pour limiter le temps passé sur les sites distrayants.",
-  "pigui_description": "une application de bureau pour agents de programmation qui impose un cycle de développement adapté à l'IA."
+  "pigui_description": "une application de bureau pour agents de programmation qui impose un cycle de développement adapté à l'IA et exécute des epics entiers sous forme de workflows."
 }

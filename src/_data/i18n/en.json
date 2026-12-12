@@ -11,5 +11,5 @@
   "email_label": "e-mail",
   "vgw_description": "a gym workout tracker for iPhone and Apple Watch that syncs with Apple Health and Strava.",
   "webometer_description": "a Safari extension that lets you set time budgets for distracting websites.",
-  "pigui_description": "a desktop app for coding agents that enforces an AI-native development lifecycle."
+  "pigui_description": "a desktop app for coding agents that enforces an AI-native development lifecycle and runs whole epics as workflows."
 }
