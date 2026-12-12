@@ -9,7 +9,7 @@
     "lint": "npx eslint eleventy.config.js",
     "format": "npx prettier --write .",
     "format:check": "npx prettier --check .",
-    "test": "node test/build.test.js && node test/links.test.js && node test/pi-gui-page.test.js && node test/pi-gui-images.test.js && node test/webp-size.test.js && node test/pi-gui-capture.test.mjs",
+    "test": "node test/build.test.js && node test/links.test.js && node test/pi-gui-page.test.js && node test/pi-gui-images.test.js && node test/webp-size.test.js && node test/pi-gui-capture.test.mjs && node test/no-emdash.test.js",
     "capture:pi-gui": "node scripts/capture-pi-gui.mjs",
     "prepare": "husky"
   },
