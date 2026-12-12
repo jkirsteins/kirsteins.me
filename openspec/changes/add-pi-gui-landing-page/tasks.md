@@ -285,3 +285,86 @@ Findings:
 - [x] 10.4 Capture script. In `launch()` in `scripts/capture-pi-gui.mjs`, wrap everything after `electron.launch(...)` in `try`; in `catch (err)`, run `await launched.close().catch(() => {})` and then `throw err` (the NOTE). In phase 2, after expanding the tree and before capturing `workflow-leads.webp`, fail with `the sidebar does not show one Designer thread per lead` unless the sidebar has exactly 2 `.session-row` elements that hold a `.session-row__stage`, and exactly 2 whose `.session-row__title` text starts with `Designer:`. This keeps the `workflow-leads.webp` alt text true on every run. Do not run the capture for this task. Verify: `node --check scripts/capture-pi-gui.mjs` exits 0, and `node scripts/capture-pi-gui.mjs` with `PI_GUI_DIR` unset still exits 1 with its message.
 
 - [x] 10.5 Run `npm test`, `node test/agent-instructions.test.js`, `node test/docs.test.js` and `npx prettier --check .`, all exit 0. Commit and push.
+
+## 11. Review fix round 2 after redesign
+
+Review of head aa61ce8, `.pi/task/review-log.md` lines 36 to 40. Five BLOCKING findings: all five accepted. This is the last fix round.
+
+**Approach: an allowlist (option A).** Three rounds of findings came from the same cause: the test re-implemented how a browser finds stylesheets and resolves URLs, and every rule opened a new edge case (comments, nested templates, hidden spans, entities, `noscript`, `@import` without a space, end of input, CRLF, `<base>`). The allowlist does not model the browser. It permits a short list of HTML elements and attributes, exactly one stylesheet link per page, and stylesheets with no backslash and no `@` other than `@media` (plus the home pages' one Google Fonts import line). Anything else fails, so no unknown way of loading a stylesheet can pass. It needs no CSS tokenizer and no browser dependency. A prototype (now `reference/allowlist.js`) passed on the built site as it is and rejected every reviewer reproduction from all rounds. Option B (a headless browser) was rejected: it would add Playwright and a browser download to this repository and its pre-commit hook.
+
+**Scenario text changes, so the user must approve an amendment:**
+
+- Layout scenario "Only the pi-gui page uses the pi-gui layout and stylesheet": the requirement text and all bullets after WHEN are replaced. The old bullets described finding stylesheet references (links anywhere, `@import` in `style` elements and in stylesheets, followed recursively). The new bullets require: `pi-gui.css` with no backslash, `@` only as `@media` followed by a space or `(`, and nothing hidden; `style.css` with no backslash, `@import` lines only of the form `@import url("https://fonts.googleapis.com/...");`, and other `@` only as `@media`; in the pi-gui page and the three home pages only the listed elements and attributes; exactly one `link` per page with exactly `rel="stylesheet"` and the page's own `href`; the `data-layout` rules as before; and a self-check that rejects the listed injections.
+- Images scenario "Every screenshot exists, sits with its feature, has alt text and is shown at half its pixel size": the bullet "each `src` points to an existing file in `_site/img/pi-gui/` and each `alt` is non-empty" becomes "each `src` attribute is exactly `/img/pi-gui/` followed by the image's file name, that file exists in `_site/img/pi-gui/`, the page has no `base` element, and each `alt` is non-empty".
+- No other scenario changes. The commit of 11.1 also commits these spec edits.
+
+**Capture run: not needed.** No image, alt text or capture step changes. The pr gate will run the capture check again because code changes (about 1% of the 7-day plan limit, written to `/tmp` only).
+
+Findings:
+
+- Finding 1 (`cssImports("@")` never ends): accepted. `/[A-Za-z0-9_\-]/.test(undefined)` tests the string "undefined" and is true. Closed by deleting the tokenizer (11.1); the allowlist's `@` check is a plain `indexOf` loop that ends at the end of the text. The self-check runs it on `@`.
+- Finding 2 (backslash, CRLF inside a quoted `@import`): accepted. Closed by forbidding any backslash in both stylesheets and any `@` other than `@media` in `pi-gui.css`.
+- Finding 3 (`<base href>` moves where images load from): accepted. Closed by not allowing the `base` element at all and by requiring each `src` to be the exact root-relative path. `srcset`, `picture` and `source` are not allowed either.
+- Finding 4 (five turns at most): accepted. The turn-slots spec gates only starts made by agents, workflows, schedules and child notices; a start the user makes passes at once and counts; the limit is a setting that is on at 5 for a new profile and can be changed or turned off.
+- Finding 5 (Spec-only card described for every task): accepted. A Plan task's card is "Execute this plan: <task name>?" with the whole plan and no tabs (`plan-gates`).
+- Copy re-audit for Spec-only behaviour, defaults stated as limits, and configurable things stated as fixed. Besides findings 4 and 5, three sentences described Spec-only behaviour for every task: the model check at design (a Plan task has none), "commit and push after each scenario" (a Plan task has no scenarios), and "the gates refuse while a check fails" (a Plan task runs no checks). The board's batch button approves only cards titled "Approve design:", which are Spec designs. No other default or setting is stated as fixed: the role models are fixed by the fork's `role-models` spec, the workflow concurrency comes from the approved plan, and the MCP servers are described as switchable.
+
+- [x] 11.1 Allowlist layout check (findings 1, 2 and 3). In `test/pi-gui-page.test.js`:
+  - Delete `stylesheetPaths`, `cssImports` and its `require`, `sheetPath`, `readLocalSite`, `pageUrlOf`, `ORIGIN` if nothing else uses it, and every `selfCheck` fixture for them. Delete `scripts/css-imports.js`.
+  - Add `ELEMENTS`, `ATTRS`, `pageProblems(html, sheet)` and `cssProblems(css, kind)` exactly as in `openspec/changes/add-pi-gui-landing-page/reference/allowlist.js` (reuse the file's existing `allElements` if it is the same walk: every element, also `template` content).
+  - Rewrite `layout` to the new scenario: `cssProblems(<_site/css/pi-gui.css>, "pi-gui")` and `cssProblems(<_site/css/style.css>, "site")` must be empty and `pi-gui.css` must not be empty; `pageProblems(<page>, "/css/pi-gui.css")` for the pi-gui page and `pageProblems(<page>, "/css/style.css")` for each home page must be empty; the pi-gui page's `body` has `data-layout="pi-gui"`; no element of a home page has a `data-layout` attribute. Print each problem on its own failing line.
+  - Add to `selfCheck`, with the valid page `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>x</title><link rel="stylesheet" href="/css/pi-gui.css">HEAD</head><body data-layout="pi-gui"><main><h1>x</h1><img class="shot" src="/img/pi-gui/hero.webp" alt="x" width="1" height="1" loading="lazy" decoding="async">BODY</main></body></html>`: with HEAD and BODY empty, `pageProblems(page, "/css/pi-gui.css")` is empty. Each of these gives at least one problem (H = put in HEAD, B = put in BODY):
+    - H `<link rel="stylesheet" href="&#47;css/style.css">`
+    - H `<link rel="StyleSheet alternate" href="https://kirsteins.me/css/../css/style.css?v=2">`
+    - H `<link rel="stylesheet" href="../../css/style.css">`
+    - H `<link rel="stylesheet" href="/css/%73tyle.css">`
+    - H `<style>/* x */ @import url( "/css/style.css" );</style>`
+    - H `<style>@import"/css/style.css";</style>`
+    - H `<template><link rel="stylesheet" href="/css/style.css"></template>`
+    - H `<noscript><link rel="stylesheet" href="/css/style.css"></noscript>`
+    - B `<noscript><p><link rel=stylesheet href="/css/style.css"></p></noscript>`
+    - H `<base href="https://example.com/">`
+    - H `<meta http-equiv="Link" content="</css/style.css>; rel=stylesheet">`
+    - H `<script>1</script>`
+    - B `<svg><style>@import "/css/style.css";</style></svg>`
+    - B `<p style="color:red">x</p>`
+    - B `<img src="/img/pi-gui/hero.webp" alt="x" srcset="/x.webp 2x">`
+    - B `<picture><source srcset="/x.webp"></picture>`
+    - B `<iframe src="/x"></iframe>`
+    - B `<template><template></template><h3>Maintain</h3></template>`
+    - B `<textarea><link rel="stylesheet" href="/css/style.css"></textarea>`
+    - the valid page with `/css/pi-gui.css` replaced by `/css/style.css`
+  - Also in `selfCheck`: `cssProblems(x, "pi-gui")` is not empty for each of `@import"/css/style.css";`, `@IMPORT url(/css/style.css)`, `@\69mport "/css/style.css";`, `@import "/css/st` + backslash + CR + LF + `yle.css";`, `@`, `@media`, `a{}@`, `.x { display : none }` and `@import url("https://fonts.googleapis.com/css2?f=A");`, and is empty for `@media (max-width: 900px) { .a { color: red } }`, `@media screen { }` and the empty string. `cssProblems(x, "site")` is empty for `@import url("https://fonts.googleapis.com/css2?family=A:wght@0,1;1,1&display=swap");` + LF + `@media (max-width: 600px) {}`, and not empty for `@import url("https://evil.example/x.css");`, `@import"/css/pi-gui.css";`, two spaces + `@import url("https://fonts.googleapis.com/x");`, `a{}@import url("https://fonts.googleapis.com/x");`, and `@import url("https://fonts.googleapis.com/x");` + LF + `.a{content:"\40"}`.
+  - Keep every content self-check fixture from earlier rounds as it is.
+    Why it fails before the fix: `cssImports("@")` does not return; the CRLF import and the `<base>` page pass today. Verify: `node test/pi-gui-page.test.js layout` exits 0. In a scratch copy, each of these makes it exit 1: `<noscript><link rel="stylesheet" href="/css/style.css"></noscript>` in the head of `src/_includes/layouts/pi-gui.njk`; `<base href="https://example.com/">` there; `@import "/css/st` + backslash + CRLF + `yle.css";` prepended to `src/css/pi-gui.css`; a lone `@` appended to `src/css/pi-gui.css` (the test must end within 60 s).
+
+- [ ] 11.2 Image check (finding 3). In `test/pi-gui-page.test.js`, replace `imageName(src)` with: return the name when `src` matches `^/img/pi-gui/([a-z0-9-]+\.webp)$`, otherwise `null`. In `images`, also fail when `allElements` of the page holds a `base` element (`the page has a base element`). Replace the `imageName` self-check cases: `hero.webp` for `/img/pi-gui/hero.webp`; `null` for `/img/pi-gui/../hero.webp`, `/img/pi-gui/%2e%2e/hero.webp`, `/img/pi-gui/sub/hero.webp`, `/img/pi-gui/hero%2Fx.webp`, `https://example.com/img/pi-gui/hero.webp`, `//example.com/img/pi-gui/hero.webp`, `../../img/pi-gui/hero.webp`, `/img/pi-gui/hero.webp?v=2` and `&#47;img/pi-gui/hero.webp` as a raw string. Why it fails before the fix: with `<base href="https://example.com/">` in the layout, `images` exits 0 today. Verify: `node test/pi-gui-page.test.js images` exits 0; in a scratch copy, adding `<base href="https://example.com/">` to the head of `src/_includes/layouts/pi-gui.njk` makes it exit 1.
+
+- [ ] 11.3 Page copy (findings 4 and 5, and the re-audit). In `src/en/pi-gui/index.njk`, make exactly these replacements, word for word. Each old text occurs once. Keep every heading, link, image and alt text.
+  1. Replace:
+     `Moving to build shows the design as a card, with a tab for the proposal and one for the specs, plus a tab for the design document when the change has one. Expand a scenario to see the command that verifies it. The task does not move to build until you confirm.`
+     with:
+     `In a Spec task, moving to build shows the design as a card, with a tab for the proposal and one for the specs, plus a tab for the design document when the change has one. Expand a scenario to see the command that verifies it. In a Plan task, the card shows the whole plan instead. The task does not move to build until you confirm.`
+  2. Replace:
+     `When several designs are ready, one button approves them all.`
+     with:
+     `When several leads' Spec designs wait for approval, one button approves them all.`
+  3. Replace:
+     `By default at most five agent turns run at once across the app. A turn that an agent or a workflow starts waits for a free slot and then starts on its own. Your own messages start at once.`
+     with:
+     `The app also limits turns that agents, workflows and schedules start. By default, such a turn waits while five turns already run across the app, and it starts on its own when one ends. You can change the number, or switch the limit off, in Settings > Agent turns. Turns you start yourself do not wait, and they count toward the limit.`
+  4. Replace:
+     `A script validates the change, a separate model call that sees only the change checks that every check can fail and needs no human, and then you approve it. A plan you read and approve in full.`
+     with:
+     `In a Spec task, a script validates the change, a separate model call that sees only the change checks that every check can fail and needs no human, and then you approve it. In a Plan task, you read and approve the plan in full, with no model check.`
+  5. Replace:
+     `It is told to commit and push after each scenario that passes, and the gates refuse to move on while work exists only on your machine.`
+     with:
+     `In a Spec task, it is told to commit and push after each scenario that passes. In both kinds of task, the gates refuse to move on while work exists only on your machine.`
+  6. Replace:
+     `The gates refuse while a check fails, while work exists only on your machine, or when the approved specs changed after approval.`
+     with:
+     `These gates also refuse when the approved specs changed after approval. A Plan task runs no scenario checks: before its pull request stage, its work only has to be committed, pushed and in an open pull request.`
+     Verify: `node test/pi-gui-page.test.js` exits 0, and `grep -c -E "at most five|Moving to build shows|When several designs" src/en/pi-gui/index.njk` prints 0.
+
+- [ ] 11.4 Run `npm test`, `node test/agent-instructions.test.js`, `node test/docs.test.js`, `node test/no-emdash.test.js` and `npx prettier --check .`, all exit 0, and `grep -rn css-imports scripts test` prints nothing. Commit and push. The commit with 11.1 includes the edited `specs/pi-gui-landing-page/spec.md`, `design.md`, `tasks.md` and `reference/allowlist.js`, and the deletion of `reference/css-imports.js`.

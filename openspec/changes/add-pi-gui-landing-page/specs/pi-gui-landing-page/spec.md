@@ -25,15 +25,18 @@ The site SHALL build an English page at `/en/pi-gui/` that takes the product nam
 
 ### Requirement: The page has its own layout and stylesheet
 
-The page SHALL use its own layout and its own stylesheet `css/pi-gui.css`, and SHALL NOT load the site's editorial stylesheet `css/style.css` in any way. The editorial pages SHALL NOT load the page's stylesheet. The page's stylesheet SHALL hide nothing with `display: none` or `visibility: hidden`.
+The page SHALL use its own layout and its own stylesheet `css/pi-gui.css`, and SHALL NOT load the site's editorial stylesheet `css/style.css`. The editorial pages SHALL NOT load the page's stylesheet. To make this checkable without a browser, the pages SHALL use only allowlisted HTML, one stylesheet link each, and stylesheets that load no other stylesheet except the site's Google Fonts import. The page's stylesheet SHALL hide nothing.
 
 #### Scenario: Only the pi-gui page uses the pi-gui layout and stylesheet
 
 - **WHEN** the site is built
-- **THEN** `_site/css/pi-gui.css` exists, is not empty, and contains neither `display:none` nor `visibility:hidden` once spaces are removed and letters are lowercased
-- **AND** `_site/en/pi-gui/index.html` has a rendered `body` with `data-layout="pi-gui"` and a rendered `link` whose `rel` includes `stylesheet` and whose `href`, resolved against the page's URL, has the path `/css/pi-gui.css`
-- **AND** no stylesheet that `_site/en/pi-gui/index.html` references has the path `/css/style.css`, where a page references: the decoded `href` of every `link` anywhere in the parsed page (also inside `template`, `noscript` or hidden content) whose `rel` includes `stylesheet`, every `@import` inside any `style` element, and, followed again and again, every `@import` inside a referenced stylesheet that exists in `_site/`
-- **AND** `_site/en/index.html`, `_site/lv/index.html` and `_site/fr/index.html` each have a rendered stylesheet `link` with the path `/css/style.css`, reference no stylesheet with the path `/css/pi-gui.css` by the same rule, and have no element anywhere with a `data-layout` attribute
+- **THEN** `_site/css/pi-gui.css` exists and is not empty, contains no backslash, has `@` only where `@media` follows directly and a space or `(` comes next, and contains neither `display:none` nor `visibility:hidden` once spaces are removed and letters are lowercased
+- **AND** `_site/css/style.css` contains no backslash; each of its lines that contains `@import` is exactly `@import url("https://fonts.googleapis.com/`, then text with no `"`, then `");`; and on every other line `@` appears only where `@media` follows directly and a space or `(` comes next
+- **AND** in each of `_site/en/pi-gui/index.html`, `_site/en/index.html`, `_site/lv/index.html` and `_site/fr/index.html`, parsed as HTML with `template` content included, every element is one of `html`, `head`, `meta`, `title`, `link`, `body`, `header`, `nav`, `div`, `a`, `main`, `section`, `article`, `p`, `h1`, `h2`, `h3`, `strong`, `em`, `span`, `ul`, `li`, `img`, `pre`, `code`, `footer` and `br`
+- **AND** in those pages no element has an attribute other than `class` and `id`, except: `lang` on `html`; `charset`, `name` and `content` on `meta`; `rel` and `href` on `link`; `data-layout` on `body`; `href`, `rel` and `target` on `a`; and `src`, `alt`, `width`, `height`, `loading` and `decoding` on `img`
+- **AND** each of those pages has exactly one `link` element; on the pi-gui page its attributes are exactly `rel="stylesheet"` and `href="/css/pi-gui.css"`, and on each home page exactly `rel="stylesheet"` and `href="/css/style.css"`
+- **AND** the pi-gui page's `body` has `data-layout="pi-gui"`, and no element of a home page has a `data-layout` attribute
+- **AND** the test's self-check rejects pages with a second stylesheet link, a `style`, `noscript`, `template`, `script`, `base`, `svg`, `picture` or `iframe` element, or a `style`, `srcset` or `http-equiv` attribute, and stylesheets with an `@import` other than the Google Fonts one, a backslash, or an `@` not followed by `media`
 - **Verified by:** `node test/pi-gui-page.test.js layout`
 
 ### Requirement: Each feature has a real 2x screenshot
@@ -45,7 +48,7 @@ The page SHALL show a hero screenshot and one screenshot for each of its eight i
 - **WHEN** the site is built
 - **THEN** the page's rendered images are exactly `hero.webp`, `task-kind.webp`, `question-card.webp`, `design-approval.webp`, `workflow-plan.webp`, `workflow-board.webp`, `workflow-leads.webp`, `backlog.webp` and `mcp-servers.webp`
 - **AND** `hero.webp` comes before the first `h2`, and each other image is the first rendered image after its heading and before the next `h2` or `h3`: `task-kind.webp` after "Start Every Task as a Spec or a Plan", `question-card.webp` after "Questions Arrive as Cards", `design-approval.webp` after "You Approve the Contract", `workflow-plan.webp` after "One Approval Starts the Epic", `workflow-board.webp` after "A Board Shows Every Subtask", `workflow-leads.webp` after "Each Subtask Gets Its Own Lead", `backlog.webp` after "The Backlog Lives in the App" and `mcp-servers.webp` after "MCP Servers Come Bundled"
-- **AND** each `src` points to an existing file in `_site/img/pi-gui/` and each `alt` is non-empty
+- **AND** each `src` attribute is exactly `/img/pi-gui/` followed by the image's file name, that file exists in `_site/img/pi-gui/`, the page has no `base` element, and each `alt` is non-empty
 - **AND** each `width` and `height` attribute is half of the WebP file's pixel width and height
 - **AND** `src/img/pi-gui/` holds no other file
 - **Verified by:** `node test/pi-gui-page.test.js images`

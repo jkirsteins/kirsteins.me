@@ -11,7 +11,7 @@ The user's fork of pi-gui adds two things that upstream pi-gui does not have. Th
 - The product name and the repository links live in one data file, `src/_data/piGui.json`, so a later rename touches one place.
 - The English, Latvian and French home pages link to the page from their project lists.
 - A capture script, `scripts/capture-pi-gui.mjs`, installs and builds the fork and runs it with Playwright in a private demo workspace. With a real model, it runs a Spec task and an epic workflow up to their design approvals, and writes nine screenshots at 2x as WebP. It can run again after the rename.
-- The site tests check the page structure, the layout, the images and the home page links. They count only rendered content, and they catch the editorial stylesheet however the page loads it. The build test stops requiring an article that was never committed, so `npm test` passes again.
+- The site tests check the page structure, the layout, the images and the home page links. They count only rendered content. The pages may use only allowlisted HTML and one stylesheet link each, and the stylesheets may import nothing but the site's Google Fonts file, so the tests can prove which stylesheet each page loads. The build test stops requiring an article that was never committed, so `npm test` passes again.
 - The pull request also carries the task lifecycle setup and two small fixes the checks need. See Impact.
 
 ## Capabilities

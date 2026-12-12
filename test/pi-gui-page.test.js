@@ -3,7 +3,6 @@ const fs = require("fs");
 const path = require("path");
 const { parse } = require("parse5");
 const { webpSize } = require("../scripts/webp-size.js");
-const { cssImports } = require("../scripts/css-imports.js");
 
 const root = path.resolve(__dirname, "..");
 const siteDir = path.join(root, "_site");
@@ -147,62 +146,75 @@ function allValues(root) {
 }
 
 const ORIGIN = "https://kirsteins.me";
-function stylesheetPaths(html, pageUrl, readLocal) {
-  const found = new Set();
-  const queue = [];
-  const add = (href, base) => {
-    let url;
-    try {
-      url = new URL(href, base);
-    } catch {
-      return;
+const ELEMENTS = new Set(
+  "html head meta title link body header nav div a main section article p h1 h2 h3 strong em span ul li img pre code footer br".split(
+    " ",
+  ),
+);
+const ATTRS = {
+  html: ["lang"],
+  meta: ["charset", "name", "content"],
+  link: ["rel", "href"],
+  body: ["data-layout"],
+  a: ["href", "rel", "target"],
+  img: ["src", "alt", "width", "height", "loading", "decoding"],
+};
+function pageProblems(html, sheet) {
+  const problems = [];
+  const els = allElements(parse(html));
+  for (const el of els) {
+    if (!ELEMENTS.has(el.tagName)) {
+      problems.push(`element ${el.tagName}`);
+      continue;
     }
-    let p;
-    try {
-      p = decodeURIComponent(url.pathname);
-    } catch {
-      p = url.pathname;
-    }
-    found.add(p);
-    if (url.origin === ORIGIN) queue.push({ key: `${url.origin}${p}`, path: p, url: url.href });
-  };
-  const docs = [parse(html), parse(html, { scriptingEnabled: false })];
-  for (const el of docs.flatMap((doc) => allElements(doc))) {
-    if (el.tagName === "link") {
-      const rel = (attrOf(el, "rel") || "").toLowerCase().split(/\s+/);
-      const href = attrOf(el, "href");
-      if (rel.includes("stylesheet") && href !== null) add(href, pageUrl);
-    } else if (el.tagName === "style") {
-      const css = el.childNodes.map((c) => c.value || "").join("");
-      for (const href of cssImports(css)) add(href, pageUrl);
-    }
+    const ok = new Set(["class", "id", ...(ATTRS[el.tagName] || [])]);
+    for (const a of el.attrs)
+      if (!ok.has(a.name)) problems.push(`attribute ${a.name} on ${el.tagName}`);
   }
-  const visited = new Set();
-  for (let i = 0; i < queue.length; i++) {
-    const { key, path: p, url } = queue[i];
-    if (visited.has(key)) continue;
-    visited.add(key);
-    const css = readLocal(p);
-    if (css === null || css === undefined) continue;
-    for (const href of cssImports(css)) add(href, url);
-  }
-  return found;
+  const links = els.filter((e) => e.tagName === "link");
+  const attrs = (e) => JSON.stringify(e.attrs.map((a) => [a.name, a.value]).sort());
+  if (
+    links.length !== 1 ||
+    attrs(links[0]) !==
+      JSON.stringify(
+        [
+          ["href", sheet],
+          ["rel", "stylesheet"],
+        ].sort(),
+      )
+  )
+    problems.push(`links ${links.map(attrs).join(" ")}`);
+  return problems;
 }
-
-const pageUrlOf = (file) => `${ORIGIN}/${path.posix.dirname(file)}/`;
-
-const readLocalSite = (p) => {
-  const file = path.join(siteDir, p);
-  return fs.existsSync(file) && fs.statSync(file).isFile() ? fs.readFileSync(file, "utf8") : null;
-};
-
-const sheetPath = (href, base) => {
-  try {
-    return decodeURIComponent(new URL(href, base).pathname);
-  } catch {
-    return null;
+const AT_OK = /^@media[ (]/;
+function atProblems(text) {
+  const p = [];
+  for (let i = text.indexOf("@"); i >= 0; i = text.indexOf("@", i + 1))
+    if (!AT_OK.test(text.slice(i, i + 7))) p.push(`@ at ${i}`);
+  return p;
+}
+function cssProblems(css, kind) {
+  const p = [];
+  if (css.includes("\\")) p.push("backslash");
+  let rest = css;
+  if (kind === "site") {
+    rest = css
+      .split(/\r\n|\r|\n|\f/)
+      .filter((line) => {
+        if (!line.includes("@import")) return true;
+        if (!/^@import url\("https:\/\/fonts\.googleapis\.com\/[^"]*"\);$/.test(line))
+          p.push(`import line ${line}`);
+        return false;
+      })
+      .join("\n");
   }
-};
+  p.push(...atProblems(rest));
+  if (kind === "pi-gui") {
+    const flat = css.toLowerCase().replace(/\s+/g, "");
+    if (flat.includes("display:none") || flat.includes("visibility:hidden")) p.push("hides");
+  }
+  return p;
+}
 
 function imageName(src) {
   let url;
@@ -251,60 +263,72 @@ function selfCheck() {
   if (JSON.stringify(h3s) !== JSON.stringify(["", "L"]))
     fail(`hidden text in h3 (${JSON.stringify(h3s)})`);
 
-  const page = "https://kirsteins.me/en/pi-gui/";
-  const none = () => null;
-  const sheets = [
-    ['<link rel="stylesheet" href="&#47;css/style.css">', none],
-    [
-      '<link rel="StyleSheet alternate" href="https://kirsteins.me/css/../css/style.css?v=2">',
-      none,
-    ],
-    ['<link rel="stylesheet" href="../../css/style.css">', none],
-    ['<style>/* x */ @import url( "/css/style.css" );</style>', none],
-    ['<template><link rel="stylesheet" href="/css/style.css"></template>', none],
-    ['<link rel="stylesheet" href="/css/%73tyle.css">', none],
-    [
-      '<link rel="stylesheet" href="/css/a.css">',
-      (p) => (p === "/css/a.css" ? '@import "style.css";' : null),
-    ],
+  const validPage = (head, body, sheet = "/css/pi-gui.css") =>
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>x</title><link rel="stylesheet" href="${sheet}">${head}</head><body data-layout="pi-gui"><main><h1>x</h1><img class="shot" src="/img/pi-gui/hero.webp" alt="x" width="1" height="1" loading="lazy" decoding="async">${body}</main></body></html>`;
+  const okProblems = pageProblems(validPage("", ""), "/css/pi-gui.css");
+  if (okProblems.length) fail(`valid page rejected: ${okProblems.join("; ")}`);
+  const injections = [
+    ['<link rel="stylesheet" href="&#47;css/style.css">', ""],
+    ['<link rel="StyleSheet alternate" href="https://kirsteins.me/css/../css/style.css?v=2">', ""],
+    ['<link rel="stylesheet" href="../../css/style.css">', ""],
+    ['<link rel="stylesheet" href="/css/%73tyle.css">', ""],
+    ['<style>/* x */ @import url( "/css/style.css" );</style>', ""],
+    ['<style>@import"/css/style.css";</style>', ""],
+    ['<template><link rel="stylesheet" href="/css/style.css"></template>', ""],
+    ['<noscript><link rel="stylesheet" href="/css/style.css"></noscript>', ""],
+    ["", '<noscript><p><link rel=stylesheet href="/css/style.css"></p></noscript>'],
+    ['<base href="https://example.com/">', ""],
+    ['<meta http-equiv="Link" content="</css/style.css>; rel=stylesheet">', ""],
+    ["<script>1</script>", ""],
+    ["", '<svg><style>@import "/css/style.css";</style></svg>'],
+    ["", '<p style="color:red">x</p>'],
+    ["", '<img src="/img/pi-gui/hero.webp" alt="x" srcset="/x.webp 2x">'],
+    ["", '<picture><source srcset="/x.webp"></picture>'],
+    ["", '<iframe src="/x"></iframe>'],
+    ["", "<template><template></template><h3>Maintain</h3></template>"],
+    ["", '<textarea><link rel="stylesheet" href="/css/style.css"></textarea>'],
   ];
-  for (const [html, readLocal] of sheets) {
-    if (!stylesheetPaths(html, page, readLocal).has("/css/style.css"))
-      fail(`stylesheet not found in ${html}`);
+  for (const [head, body] of injections) {
+    if (pageProblems(validPage(head, body), "/css/pi-gui.css").length === 0)
+      fail(`page allowlist accepted ${JSON.stringify(head || body)}`);
   }
-  const styleFixtures = [
+  if (pageProblems(validPage("", "", "/css/style.css"), "/css/pi-gui.css").length === 0)
+    fail("page allowlist accepted /css/style.css as the stylesheet");
+
+  const badPiGuiCss = [
     '@import"/css/style.css";',
-    "@import'/css/style.css';",
-    "@import url(/css/style.css);",
     "@IMPORT url(/css/style.css)",
     '@\\69mport "/css/style.css";',
-    '@import/* x */"/css/style.css";',
-    '@import "/css/st\\79le.css";',
-    '@import u\\72l("/css/style.css");',
-    '@import\n\t"/css/style.css";',
+    '@import "/css/st\\\r\nyle.css";',
+    "@",
+    "@media",
+    "a{}@",
+    ".x { display : none }",
+    '@import url("https://fonts.googleapis.com/css2?f=A");',
   ];
-  const more = [
-    [
-      '<!doctype html><html><head><noscript><link rel="stylesheet" href="/css/style.css"></noscript></head><body></body></html>',
-      none,
-    ],
-    [
-      '<!doctype html><html><body><noscript><p><link rel=stylesheet href="/css/style.css"></p></noscript></body></html>',
-      none,
-    ],
-    ...styleFixtures.map((css) => [`<style>${css}</style>`, none]),
-    [
-      '<link rel="stylesheet" href="/css/a.css">',
-      (p) => (p === "/css/a.css" ? '@import"style.css";' : null),
-    ],
-  ];
-  for (const [html, readLocal] of more) {
-    if (!stylesheetPaths(html, page, readLocal).has("/css/style.css"))
-      fail(`stylesheet not found in ${JSON.stringify(html)}`);
+  for (const css of badPiGuiCss) {
+    if (cssProblems(css, "pi-gui").length === 0)
+      fail(`pi-gui.css allowlist accepted ${JSON.stringify(css)}`);
   }
-  const decoy =
-    '<style>/* @import "/css/style.css"; */ a::after { content: "@import \'/css/style.css\'"; } @importer "/css/style.css";</style>';
-  if (stylesheetPaths(decoy, page, none).has("/css/style.css")) fail("decoy @import was counted");
+  for (const css of ["@media (max-width: 900px) { .a { color: red } }", "@media screen { }", ""]) {
+    const problems = cssProblems(css, "pi-gui");
+    if (problems.length) fail(`pi-gui.css allowlist rejected ${JSON.stringify(css)}`);
+  }
+  const goodSite =
+    '@import url("https://fonts.googleapis.com/css2?family=A:wght@0,1;1,1&display=swap");\n@media (max-width: 600px) {}';
+  if (cssProblems(goodSite, "site").length) fail("style.css allowlist rejected the fonts import");
+  const badSite = [
+    '@import url("https://evil.example/x.css");',
+    '@import"/css/pi-gui.css";',
+    '  @import url("https://fonts.googleapis.com/x");',
+    'a{}@import url("https://fonts.googleapis.com/x");',
+    '@import url("https://fonts.googleapis.com/x");\n.a{content:"\\40"}',
+  ];
+  for (const css of badSite) {
+    if (cssProblems(css, "site").length === 0)
+      fail(`style.css allowlist accepted ${JSON.stringify(css)}`);
+  }
+
   const imageCases = [
     ["/img/pi-gui/hero.webp", "hero.webp"],
     ["/img/pi-gui/hero.webp?v=2", "hero.webp"],
@@ -319,10 +343,6 @@ function selfCheck() {
   for (const [src, want] of imageCases) {
     if (imageName(src) !== want) fail(`imageName(${src}) gave ${imageName(src)}, expected ${want}`);
   }
-  const only = [
-    ...stylesheetPaths('<link rel="stylesheet" href="/css/pi-gui.css">', page, () => ""),
-  ];
-  if (JSON.stringify(only) !== JSON.stringify(["/css/pi-gui.css"])) fail("plain pi-gui.css link");
 
   const layoutDoc = parse('<div><template><p data-layout="x"></p></template></div>');
   if (!allElements(layoutDoc).some((el) => attrOf(el, "data-layout") !== null))
@@ -393,46 +413,39 @@ function content() {
 
 function layout() {
   console.log("layout:");
-  const css = readRaw("css/pi-gui.css");
-  check(css !== null && css.trim().length > 0, "_site/css/pi-gui.css exists and is not empty");
-  const flatCss = (css || "").toLowerCase().replace(/\s+/g, "");
-  check(
-    !flatCss.includes("display:none") && !flatCss.includes("visibility:hidden"),
-    "pi-gui.css has no display:none or visibility:hidden",
-  );
-  const hasRenderedSheet = (els, file, wanted) =>
-    byTag(els, "link").some(
-      (l) =>
-        (attrOf(l, "rel") || "").toLowerCase().split(/\s+/).includes("stylesheet") &&
-        attrOf(l, "href") !== null &&
-        sheetPath(attrOf(l, "href"), pageUrlOf(file)) === wanted,
-    );
-  const sheetsOf = (file) => stylesheetPaths(readRaw(file), pageUrlOf(file), readLocalSite);
+  const piCss = readRaw("css/pi-gui.css");
+  check(piCss !== null && piCss.trim().length > 0, "_site/css/pi-gui.css exists and is not empty");
+  for (const pr of cssProblems(piCss || "", "pi-gui")) check(false, `pi-gui.css: ${pr}`);
+  const siteCss = readRaw("css/style.css");
+  check(siteCss !== null, "_site/css/style.css exists");
+  for (const pr of cssProblems(siteCss || "", "site")) check(false, `style.css: ${pr}`);
 
   const pageFile = "en/pi-gui/index.html";
-  const page = readDom(pageFile);
-  check(page !== null, "_site/en/pi-gui/index.html exists");
-  if (page !== null) {
+  const raw = readRaw(pageFile);
+  check(raw !== null, `_site/${pageFile} exists`);
+  if (raw !== null) {
+    const problems = pageProblems(raw, "/css/pi-gui.css");
+    for (const pr of problems) check(false, `pi-gui page: ${pr}`);
+    if (!problems.length)
+      check(true, "pi-gui page passes the allowlist with one /css/pi-gui.css link");
     check(
-      byTag(page, "body").some((b) => attrOf(b, "data-layout") === "pi-gui"),
+      byTag(renderedElements(parse(raw)), "body").some(
+        (b) => attrOf(b, "data-layout") === "pi-gui",
+      ),
       'pi-gui page body has data-layout="pi-gui"',
-    );
-    check(hasRenderedSheet(page, pageFile, "/css/pi-gui.css"), "pi-gui page links /css/pi-gui.css");
-    const sheets = sheetsOf(pageFile);
-    check(
-      !sheets.has("/css/style.css"),
-      `pi-gui page references no /css/style.css (found: ${[...sheets].join(", ")})`,
     );
   }
   for (const lang of ["en", "lv", "fr"]) {
     const file = `${lang}/index.html`;
-    const els = readDom(file);
-    check(els !== null, `_site/${file} exists`);
-    if (els === null) continue;
-    check(hasRenderedSheet(els, file, "/css/style.css"), `${lang} home links /css/style.css`);
-    check(!sheetsOf(file).has("/css/pi-gui.css"), `${lang} home references no /css/pi-gui.css`);
+    const home = readRaw(file);
+    check(home !== null, `_site/${file} exists`);
+    if (home === null) continue;
+    const problems = pageProblems(home, "/css/style.css");
+    for (const pr of problems) check(false, `${lang} home: ${pr}`);
+    if (!problems.length)
+      check(true, `${lang} home passes the allowlist with one /css/style.css link`);
     check(
-      !allElements(parse(readRaw(file))).some((el) => attrOf(el, "data-layout") !== null),
+      !allElements(parse(home)).some((el) => attrOf(el, "data-layout") !== null),
       `${lang} home has no data-layout attribute anywhere`,
     );
   }
