@@ -15,7 +15,17 @@ try {
 
 const siteDir = path.join(root, "_site");
 
-const checks = ["en/index.html", "en/articles/hello-world/index.html", "css/style.css"];
+const checks = ["en/index.html", "css/style.css", "en/pi-gui/index.html"];
+
+for (const lang of fs.readdirSync(path.join(root, "src"))) {
+  const articlesDir = path.join(root, "src", lang, "articles");
+  if (!fs.existsSync(articlesDir)) continue;
+  for (const file of fs.readdirSync(articlesDir)) {
+    if (file.endsWith(".md")) {
+      checks.push(`${lang}/articles/${file.slice(0, -3)}/index.html`);
+    }
+  }
+}
 
 let passed = 0;
 let failed = 0;
@@ -26,7 +36,7 @@ for (const file of checks) {
     console.log(`  ✓ ${file}`);
     passed++;
   } else {
-    console.error(`  ✗ ${file} — NOT FOUND`);
+    console.error(`  ✗ ${file} - NOT FOUND`);
     failed++;
   }
 }

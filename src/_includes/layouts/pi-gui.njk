@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="{{ lang or 'en' }}">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{ title }}</title>
+    <meta name="description" content="{{ description }}" />
+    <meta name="robots" content="noindex" />
+    <link rel="stylesheet" href="/css/pi-gui.css" />
+  </head>
+  <body data-layout="pi-gui">
+    <header class="topbar">
+      <div class="wrap">
+        <a href="/{{ lang or 'en' }}/" class="topbar__home">{{ "site_title" | i18n }}</a>
+      </div>
+    </header>
+
+    <main>
+      {{ content | safe }}
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        {{ "footer_text" | i18n | replace("{year}", "" + page.date.getFullYear()) }}
+      </div>
+    </footer>
+  </body>
+</html>
