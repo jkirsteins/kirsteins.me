@@ -44,7 +44,7 @@ Runs a build verification test — ensures the site builds and all expected page
 
 ## pi-gui Page
 
-The product page for the pi-gui fork is `src/en/pi-gui/index.njk`, built to `/en/pi-gui/`. It uses its own layout (`src/_includes/layouts/pi-gui.njk`) and stylesheet (`src/css/pi-gui.css`). The product name and repository links are in `src/_data/piGui.json`, so a rename starts there. The seven screenshots are in `src/img/pi-gui/`; `src/_data/piGuiImages.js` reads their sizes.
+The product page for the pi-gui fork is `src/en/pi-gui/index.njk`, built to `/en/pi-gui/`. It uses its own layout (`src/_includes/layouts/pi-gui.njk`) and stylesheet (`src/css/pi-gui.css`). The product name and repository links are in `src/_data/piGui.json`, so a rename starts there. The nine screenshots are in `src/img/pi-gui/`; `src/_data/piGuiImages.js` reads their sizes.
 
 To capture the screenshots again, for example after a rename:
 
@@ -52,7 +52,7 @@ To capture the screenshots again, for example after a rename:
 PI_GUI_DIR=/path/to/pi-gui npm run capture:pi-gui
 ```
 
-Add `-- --out <dir>` to write somewhere other than `src/img/pi-gui/`. The script builds the checkout, launches it with a private profile and a demo project in a temporary folder, runs a real Spec task with a real model (about 5 minutes of your Claude plan), and writes the images only when all seven succeed. Prerequisites: the pi-gui checkout with installed dependencies, macOS, `pnpm`, `git`, `openspec`, `backlog`, `cwebp`, `dwebp` and `claude` on `PATH`, and a Claude Code login (`claude auth status`). It is not part of `npm test`.
+Add `-- --out <dir>` to write somewhere other than `src/img/pi-gui/`. The script runs `pnpm install --frozen-lockfile` and the build in the checkout, then launches the app with private profiles and a demo project in a temporary folder. With a real model it runs a Spec task until its design waits for approval, then an epic workflow until a subtask's design waits for approval. It writes the images only when all nine succeed. One run costs about 1% of the Claude plan's 7-day limit. Prerequisites: a pi-gui checkout, macOS, `pnpm`, `git`, `cwebp`, `dwebp` and `claude` on `PATH`, and a Claude Code login (`claude auth status`). The app's bundled `openspec` and `backlog` set up the demo. It is not part of `npm test`.
 
 ## Project Structure
 

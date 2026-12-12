@@ -11,7 +11,9 @@ const expected = [
   "task-kind.webp",
   "question-card.webp",
   "design-approval.webp",
-  "workers.webp",
+  "workflow-plan.webp",
+  "workflow-board.webp",
+  "workflow-leads.webp",
   "backlog.webp",
   "mcp-servers.webp",
 ];
@@ -49,7 +51,7 @@ function check(ok, label) {
 const found = fs.existsSync(dir) ? fs.readdirSync(dir).sort() : [];
 check(
   JSON.stringify(found) === JSON.stringify([...expected].sort()),
-  `folder holds exactly the seven names (found: ${found.join(", ") || "nothing"})`,
+  `folder holds exactly the nine names (found: ${found.join(", ") || "nothing"})`,
 );
 
 for (const name of expected) {
