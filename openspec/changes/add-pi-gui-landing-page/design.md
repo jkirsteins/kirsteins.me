@@ -2,194 +2,220 @@
 
 ## Context
 
-- The site is Eleventy 3 with plain CSS. `src/en/index.njk` builds to `/en/`, so a page at `src/en/pi-gui/index.njk` builds to `/en/pi-gui/`. `src/en/en.json` gives every English page `lang: "en"`.
-- `src/css` and `src/img` are copied to the output as they are.
-- `npm test` runs `test/build.test.js` and `test/links.test.js`. The pre-commit hook runs `npm test`. Today `npm test` fails on `main`: the build test requires `en/articles/hello-world/index.html`, and no article was ever committed.
-- CI only builds and deploys on pushes to `main`. It runs no tests.
-- The fork lives at `~/Projects/pi-gui` (branch `jk`). Its default branch `main` equals upstream `main`; all fork work is on `jk`. It has no GitHub releases.
-- Fork-only features were checked against `upstream/main` with `git grep`. Upstream has no `openspec/`, no `plugins/lifecycle/`, no `ask_user`, `set_stage`, `task-kind-choice`, `session-row__stage`, `session-row__model-mark`, `backlog-view`, `mcp-attention-badge` or bundled MCP server URLs. Upstream already has child threads, nested child rows in the sidebar, worktree threads, scheduled tasks and MCP settings. The page does not claim those.
+- The site is Eleventy 3 with plain CSS. `src/en/pi-gui/index.njk` builds to `/en/pi-gui/`. `src/en/en.json` gives every English page `lang: "en"`. `src/css` and `src/img` are copied to the output as they are.
+- `npm test` runs the build, link, page, image, WebP size and capture helper tests. The pre-commit hook runs `npm test`. CI only builds and deploys on pushes to `main`; it runs no tests.
+- The page, its tests and its capture script exist on this branch from the first build and two review rounds. This rework changes the page structure, the copy, the screenshot set, the capture run and the page test.
+- The fork lives at `~/Projects/pi-gui` on branch `jk`. On 2026-12-12 it was level with `origin/jk` plus 3 local commits, 1,876 non-merge commits ahead of `upstream/main`, 891 of them since 2026-12-08. Its default branch `main` equals upstream `main`. It has no GitHub releases.
+- `upstream/main` is the local ref `faf8edd6` (commit date 2026-10-28), last fetched on 2026-12-05. A new fetch failed on 2026-12-12. Every "fork-only" claim was checked against that ref, so upstream work after 2026-12-05 is not covered.
+- The fork now bundles `openspec` 2.3.0 and `backlog.md` 1.57.4 (`apps/desktop/bundled-tools/`). `pnpm build` and `pnpm dev` install them; the app runs them by absolute path, and threads find them first on `PATH`.
+- The fork's `node_modules` was stale on 2026-12-12: the build failed on a missing `mermaid` import until `pnpm install --frozen-lockfile` ran.
 
 ## Goals / Non-Goals
 
 **Goals:**
 
-- One English product page whose every claim is a fork-only feature, with real screenshots of the six features that a scripted local run can reach.
-- A capture that anyone with the fork checkout and a Claude Code login can run again, for example after the rename.
+- One English product page that leads with two features of equal rank, the built-in AI-native SDLC first and epic workflows second, where every claim is a fork-only behaviour checked against the fork's code and specs.
+- Real 2x screenshots of each lead feature, made by a private, repeatable capture that keeps Claude plan use low.
+- Page checks that count only what a browser renders, and that catch a stylesheet loaded in any way.
 
 **Non-Goals:**
 
 - No Latvian or French version of the page.
-- No screenshots of the pr, review and monitor stages. They need a GitHub repository and a real pull request (see Decision 8). The page describes them in text.
-- No video, no dark-mode images.
-- No change to CI.
+- No screenshots of the build, pr, review and monitor stages, or of a merged workflow subtask. They need a GitHub repository (Decision 8). The page describes them in text.
+- No video, no dark-mode images, no change to CI.
 
 ## Decisions
 
 ### 1. URL and files
 
-The page is `src/en/pi-gui/index.njk` and builds to `/en/pi-gui/`. RULES.md puts all content in locale folders, and every existing page has a locale prefix. A bare `/pi-gui/` was rejected for that reason.
+The page is `src/en/pi-gui/index.njk` and builds to `/en/pi-gui/`. RULES.md puts all content in locale folders.
 
 ### 2. Own layout and stylesheet
 
-The page uses a new layout `src/_includes/layouts/pi-gui.njk` and a new stylesheet `src/css/pi-gui.css`. The base layout limits content to 42em and uses the editorial serif, which is too narrow for 1440 px wide screenshots. Changing `base.njk` would risk the editorial pages.
+The page uses `src/_includes/layouts/pi-gui.njk` and `src/css/pi-gui.css`, as built. The layout is a full HTML document with `<html lang="{{ lang }}">`, `<title>`, `<meta name="description">`, one `<link rel="stylesheet" href="/css/pi-gui.css">` and no other stylesheet, `<body data-layout="pi-gui">`, a slim top bar linking to `/en/`, `<main>` and the site footer text.
 
-The layout is a full HTML document:
-
-- `<html lang="{{ lang }}">`, `<title>{{ title }}</title>`, `<meta name="description" content="{{ description }}">`, `<link rel="stylesheet" href="/css/pi-gui.css">`. It does not link `/css/style.css`.
-- `<body data-layout="pi-gui">`. The test uses this marker to tell the layout apart from `base.njk`.
-- A slim top bar with a link to `/en/` whose text is `{{ "site_title" | i18n }}`.
-- `<main>{{ content | safe }}</main>`.
-- The site footer text, built exactly like `base.njk` builds it.
-
-The stylesheet:
-
-- Font stack `-apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif`. No web fonts.
-- Text `#16181d`, muted text `#5b616e`, page `#ffffff`, alternate section band `#f6f6f3`, accent `#c2410c` (close to the app's stage badge orange), links in the accent colour.
-- Content width `max-width: 72rem` with `padding: 0 1.5rem`, centred.
-- Hero: centred text, `h1` at `3.5rem`, lead line at `1.5rem`, two buttons (solid accent "Get the Source", outlined "Read the Playbook"), then the hero image full width.
-- Screenshots: `max-width: 100%; height: auto; border-radius: 12px; border: 1px solid #e3e3df; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.08)`.
-- Stage map: a CSS grid of six cards, three columns above 900px, one column below.
-- Feature rows: on screens wider than 900px, a two-column grid with text 1fr and image 2fr, alternating sides on even rows. One column below 900px.
-- Code block for the install steps: dark background `#16181d`, light text, monospace, horizontal scroll.
+The rework adds one block to the stylesheet: the hero's two pillar links. They sit side by side above 900 px and stacked below. Each is a card with a 1px border `#e3e3df`, radius 12px, padding 1.25rem, a bold title line and a muted text line. On hover the border takes the accent colour. The stylesheet must not use `display: none` or `visibility: hidden` anywhere (the layout scenario checks this), so nothing on the page can be hidden by a CSS rule.
 
 ### 3. The product name lives in one data file
 
-`src/_data/piGui.json`:
-
-```json
-{
-  "name": "pi-gui",
-  "repoUrl": "https://github.com/jkirsteins/pi-gui/tree/jk",
-  "cloneUrl": "https://github.com/jkirsteins/pi-gui.git",
-  "branch": "jk"
-}
-```
-
-Every place that shows the name or the repository uses these values: the page, its `<title>` and description, and the three home page links. The page copy uses `{{ piGui.name }}` wherever the copy deck below says `NAME`. The URL path and the image folder still say `pi-gui`; the rename follow-up moves them. Nothing else is built for the rename.
+`src/_data/piGui.json` holds `name`, `repoUrl`, `cloneUrl` and `branch`, unchanged. The page copy uses `{{ piGui.name }}` wherever the copy below says `NAME`.
 
 ### 4. Where the copy lives
 
-The page copy is content, so it stays in `src/en/pi-gui/index.njk`, like the project descriptions that `src/en/index.njk` already holds. RULES.md asks for UI strings in i18n files; the page has none beyond `site_title` and `footer_text`, which it reuses. The one-line home page descriptions follow the existing `vgw_description` pattern: a new key `pigui_description` in `src/_data/i18n/en.json`, `lv.json` and `fr.json`.
+The page copy stays in `src/en/pi-gui/index.njk`. The home page descriptions are the i18n key `pigui_description`.
 
 ### 5. Home page links in all three languages
 
-Every project is listed on all three home pages, and several of them link to English-only sites. The new item follows that pattern and goes last in each list:
+The list items stay as built. The descriptions change so they name both lead features:
 
-```njk
-<li><a href="/en/pi-gui/">{{ piGui.name }}</a> - {{ "pigui_description" | i18n }}</li>
-```
-
-Descriptions:
-
-- en: `a desktop app for coding agents that enforces an AI-native development lifecycle.`
-- lv: `darbvirsmas lietotne programmēšanas aģentiem, kas liek ievērot mākslīgajam intelektam pielāgotu izstrādes ciklu.`
-- fr: `une application de bureau pour agents de programmation qui impose un cycle de développement adapté à l'IA.`
+- en: `a desktop app for coding agents that enforces an AI-native development lifecycle and runs whole epics as workflows.`
+- lv: `darbvirsmas lietotne programmēšanas aģentiem, kas liek ievērot mākslīgajam intelektam pielāgotu izstrādes ciklu un izpilda veselus epikus kā darbplūsmas.`
+- fr: `une application de bureau pour agents de programmation qui impose un cycle de développement adapté à l'IA et exécute des epics entiers sous forme de workflows.`
 
 ### 6. Images
 
-- Format: lossy WebP, made with `cwebp -quiet -q 88 -m 6 -metadata none in.png -o out.webp`. A 2880 x 1798 screenshot became 33 KB in the spike.
-- Folder: `src/img/pi-gui/`. Names: `hero.webp`, `task-kind.webp`, `question-card.webp`, `design-approval.webp`, `workers.webp`, `backlog.webp`, `mcp-servers.webp`.
-- Size: every capture is taken at device pixel ratio 2, so each file is twice its CSS size. Crop sizes change from run to run, so the page must not hard-code sizes. `scripts/webp-size.js` (CommonJS) exports `webpSize(buffer)`, which returns `{ width, height }` from the RIFF header and handles the `VP8 `, `VP8L` and `VP8X` chunks; it throws on anything else. `src/_data/piGuiImages.js` reads every `.webp` in `src/img/pi-gui/` and exports `{ "<file name>": { width: pixelWidth / 2, height: pixelHeight / 2 } }`. A macro in the page renders each image:
-
-```njk
-{% macro shot(file, alt, eager) %}
-<img src="/img/pi-gui/{{ file }}" width="{{ piGuiImages[file].width }}" height="{{ piGuiImages[file].height }}" alt="{{ alt }}" {% if not eager %}loading="lazy" {% endif %}decoding="async">
-{% endmacro %}
-```
-
-The hero image is eager; the others are lazy.
-
+- Format and sizes as built: lossy WebP from `cwebp -quiet -q 88 -m 6 -metadata none`, taken at device pixel ratio 2, shown at half size through `src/_data/piGuiImages.js` and the page's `shot` macro. The hero image is eager; the others are lazy.
+- Folder `src/img/pi-gui/`. The new set has nine files. `workers.webp` is deleted: it needed the build stage, which the capture no longer reaches (Decision 8), and `workflow-leads.webp` shows roles, stages and model marks instead.
 - Alt text:
-  - `hero.webp`: "The app with a task in the Build stage. The lead thread is open, and its Designer and Implementer threads are nested under it in the sidebar."
+  - `hero.webp`: "An epic running as a workflow. The workflow thread shows the board summary and a design approval card that a subtask's lead sent there. In the sidebar, the subtask leads sit under the workflow thread, each with its lifecycle stage."
   - `task-kind.webp`: "The New thread screen with Worktree selected and the choice between a Spec task and a Plan task."
   - `question-card.webp`: "A question from the lead agent, shown as a card in the thread with its context, two options and the recommended option first."
-  - `design-approval.webp`: "The design approval card with a tab for the proposal and a tab for the specs. The specs tab shows a scenario and the command that verifies it."
-  - `workers.webp`: "The sidebar with a lead thread in the Build stage and its Designer and Implementer threads, each marked with its model vendor."
+  - `design-approval.webp`: "The design approval card on its Specs tab, with a scenario expanded to show the command that verifies it."
+  - `workflow-plan.webp`: "The card that asks to run an epic as a workflow, with a table of its subtasks, what each one waits on, and the concurrency."
+  - `workflow-board.webp`: "The workflow board with the subtasks grouped into two steps. Two subtasks are running, and the third waits on one of them."
+  - `workflow-leads.webp`: "The sidebar with the workflow thread and, nested under it, the lead of each running subtask with its stage badge and its Designer thread."
   - `backlog.webp`: "The Backlog view with a project's Backlog.md tasks on a board grouped by status."
   - `mcp-servers.webp`: "Settings listing the bundled MCP servers, with a Sign in button for each server that needs one."
 
-### 7. The capture script lives in this repository
+### 7. The capture script
 
-`scripts/capture-pi-gui.mjs` lives in kirsteins.me, next to the page it feeds, and is part of this task's pull request. Putting it in the fork would need a second pull request in another repository, owned by another task, and the images would then have to be copied across by hand. The script takes Playwright and Electron from the fork checkout with `createRequire(path.join(PI_GUI_DIR, "package.json"))`, so kirsteins.me gains no npm dependency. It does not import the fork's TypeScript test helpers; the selectors below come from them (`apps/desktop/tests/helpers/electron-app.ts` and the core specs) and were all used in the spikes.
+`scripts/capture-pi-gui.mjs` stays in this repository and keeps its helpers: `run()`, `withoutGitEnv()`, `collectText()` with the in-page self-check, `findPersonalText()`, the `capture()` function with clip rounding and `cwebp`, the "write all or nothing" output step, and the deletion of the run folder in `finally`. It takes Playwright and Electron from the fork checkout. What changes:
 
-The upstream product-media script (`apps/desktop/scripts/product-media/capture.media.ts`) needs Linux, Xvfb and x11grab. It throws on macOS, so it is not reused. Plain `page.screenshot` with `--force-device-scale-factor=2` works on macOS (Spike B).
+#### Prerequisites
 
-#### Prerequisites the script checks first
+The script fails with a clear message, before it builds anything, when any of these is missing: `PI_GUI_DIR`, `$PI_GUI_DIR/pnpm-lock.yaml`, the commands `pnpm`, `git`, `cwebp`, `dwebp` and `claude` on `PATH`, or a Claude Code login. It no longer needs `openspec` or `backlog` on `PATH`.
 
-The script fails with a clear message, before it builds anything, when any of these is missing: `PI_GUI_DIR` (and `$PI_GUI_DIR/node_modules/playwright`), the commands `pnpm`, `git`, `openspec`, `backlog`, `cwebp` and `claude` on `PATH`, or a Claude Code login (`claude auth status` prints JSON with `"loggedIn": true`).
+#### Install and build
 
-#### Run steps
+1. `pnpm --dir "$PI_GUI_DIR" install --frozen-lockfile`. The checkout's dependencies change with every pull, and a stale install fails the build (Context).
+2. `pnpm --dir "$PI_GUI_DIR/apps/desktop" run build`.
+3. Fail unless `$PI_GUI_DIR/apps/desktop/bundled-tools/node_modules/.bin/openspec` and `.../backlog` exist. The demo setup uses these two programs, the same versions the app runs.
 
-1. Build: `pnpm --dir "$PI_GUI_DIR/apps/desktop" run build`.
-2. Make a run folder with `fs.mkdtemp(path.join(os.tmpdir(), "pi-gui-capture-"))`. It holds `profile/`, `agent/`, `code/tidy-cart/`, `remote.git/` and `shots/`. Delete it in a `finally` block.
-3. Demo project `code/tidy-cart`, committed as `Demo <demo@example.com>`:
-   - `package.json`: `{ "name": "tidy-cart", "type": "module", "scripts": { "test": "node --test" } }`.
-   - `README.md`: `# tidy-cart` and the line `A tiny cart and pricing library.`
-   - `src/price.js`: `export function formatPrice(cents) { return "$" + cents / 100; }`. `formatPrice(1250)` returns `$12.5`. That is the bug the demo task fixes.
-   - `test/price.test.js`: one passing test, `import test from "node:test"; import assert from "node:assert/strict"; import { formatPrice } from "../src/price.js"; test("formats cents", () => { assert.equal(formatPrice(1205), "$12.05"); });`, one statement per line.
-   - `openspec init --tools none --no-animation .`, then `AGENTS.md` holding `# tidy-cart` and the lifecycle block (`<!-- lifecycle:start -->`, `## OpenSpec`, the two bullets from the fork's `plugins/lifecycle/src/setup.ts`, `<!-- lifecycle:end -->`).
-   - `backlog init tidy-cart --defaults --integration-mode none`, then these tasks: "Show prices with two decimals" (`-s "In Progress" -l pricing --priority high`), "Add a discount code field" (`-l checkout`), "Apply discounts before tax" (`-l pricing`), "Cart total ignores removed items" (`-s "In Progress" -l cart`), "Cart badge counts items, not lines" (`-s Done -l cart`).
-   - `git init -q -b main`, commit everything, `git init -q --bare remote.git`, `git remote add origin <remote.git>`, `git push -q -u origin main`. The bare remote lets the implementer push.
-4. Agent folder `agent/settings.json`: `{ "defaultProvider": "claude-bridge", "defaultModel": "claude-opus-5-5", "defaultThinkingLevel": "high" }`. No `auth.json` is written: every role used in the run goes through `claude-bridge`, which uses the machine's Claude Code login.
-5. Environment: copy `process.env`, then delete every key that starts with `PI_` or `CLAUDE_`, every key that ends with `_API_KEY`, and `ELECTRON_RUN_AS_NODE`. Then set `PI_APP_USER_DATA_DIR=<run>/profile`, `PI_CODING_AGENT_DIR=<run>/agent`, `PI_APP_INITIAL_WORKSPACES=<run>/code/tidy-cart`, `PI_APP_OPEN_DEVTOOLS=0`, and `GIT_AUTHOR_NAME`, `GIT_COMMITTER_NAME` to `Demo` and `GIT_AUTHOR_EMAIL`, `GIT_COMMITTER_EMAIL` to `demo@example.com`. Never set `PI_APP_TEST_MODE`: it turns off the Claude bridge and the bundled MCP servers.
-6. Launch: `_electron.launch({ executablePath: require("electron"), args: [<PI_GUI_DIR>/apps/desktop, "--force-device-scale-factor=2"], cwd: <PI_GUI_DIR>/apps/desktop, env })`. Take the first window whose URL is not empty or `about:blank`, wait for `window.piApp`, then call `BrowserWindow.getAllWindows()[0].setContentSize(1440, 900)` in the main process. Set `localStorage["pi-gui.sidebar-width"] = "340"`, reload, wait for `window.piApp` again. Fail when `window.devicePixelRatio` is not 2.
-7. `mcp-servers.webp`: press `Meta+,`, wait for `getByTestId("settings-surface")`, click the button "MCP servers", wait 2.5 s. Clip to the union of the four `[data-testid="mcp-server-row"]` boxes, padded by 16 px. Then click the `switch` in the rows `vercel`, `cloudflare` and `openrouter` to switch them off, so no sign-in card blocks the thread. Click "Back to app".
-8. `backlog.webp`: click `getByTestId("sidebar-backlog")`, wait for `getByTestId("backlog-view")`, click the board layout button (the second button of the layout toggle at the top right of the view; it has `aria-pressed`), wait 1.5 s, clip to the `backlog-view` box.
-9. `task-kind.webp`: click the sidebar's "New thread" button, pick `tidy-cart` in `getByTestId("new-thread-project-picker")`, click the button "Worktree", wait for `getByTestId("task-kind-choice")` and check that its "Spec" button has `aria-pressed="true"`. Fill `getByLabel("New thread prompt")` with the task prompt below. Clip to the union of the prompt field box and the `task-kind-choice` box, padded by 24 px. Then click "Start thread".
-10. Drive the task, polling every 3 s, for at most 30 minutes:
-    - A card `[data-question-card]` without tabs is a question. The first one becomes `question-card.webp` (clip to the card box padded by 16 px). Click the card's first button, which is the recommended option.
-    - A card with tabs is the design approval. Click the tab whose name starts with "Specs", wait 1 s, capture `design-approval.webp` (card box padded by 16 px), then click "Confirm".
-    - When the lead row shows the stage badge "Build" (`.session-row__stage`), click the lead row's button named `Expand children of <title>` if the children are collapsed. When a row whose `.session-row__title` starts with "Implementer:" is visible, move the mouse over the main pane, wait 3 s, capture `workers.webp` (clip: full sidebar width, from 16 px above the lead row to 16 px below the last child row) and `hero.webp` (the full window), and stop driving.
-    - When the lead is idle (the `send` button's `aria-label` is not "Stop run", no row has `data-sidebar-indicator="running"`, no card) for 90 s, type "Go ahead with the next step." into `getByTestId("composer")` and press Enter. Do this at most 4 times.
-    - Fail on timeout, or when a step's capture was not taken.
-11. Before every capture, run the personal-text check (Decision 9) on the `innerText` of the captured element, or of `document.body` for the hero. Then `page.screenshot({ path, clip })`, with clip values rounded to whole CSS pixels so the pixel sizes are even, and convert to WebP with `cwebp` into `<run>/shots/`.
-12. After all seven exist, check each with `webpSize`: even width and height. Then copy them into the output folder (`--out <dir>`, default `src/img/pi-gui/`), creating it when needed. Close the app with `app.close()`.
+#### Demo project
 
-Task prompt (one Spec task):
+The run folder (from `fs.mkdtempSync(path.join(os.tmpdir(), "pi-gui-capture-"))`) holds `profile-task/`, `profile-workflow/`, `agent/`, `code/tidy-cart/`, `remote.git/` and `shots/`. `code/tidy-cart` is committed as `Demo <demo@example.com>` with `GIT_CONFIG_GLOBAL=/dev/null`:
+
+- `package.json`, `README.md`, `src/price.js` and `test/price.test.js` as built.
+- New `src/cart.js`: `export function cartTotal(items) {`, `  return items.reduce((sum, item) => sum + item.price * item.qty, 0);`, `}`.
+- `openspec init --tools none --no-animation .` and `AGENTS.md` with the lifecycle block, as built, but with the bundled `openspec`.
+- `backlog init tidy-cart --defaults --integration-mode none` with the bundled `backlog`, then these tasks in this order, so their IDs are fixed:
+  1. TASK-1 "Show prices with two decimals" (`-l pricing --priority high`).
+  2. TASK-2 "Cart totals in cents" (`-d "Cart totals are exact and print with two decimals."`). This is the epic.
+  3. TASK-2.1 "Store item prices as integer cents" (`-p task-2 --ac "cartTotal returns an integer number of cents"`).
+  4. TASK-2.2 "Show the cart total with two decimals" (`-p task-2 --dep task-2.1 --ac "formatCartTotal prints the total with two decimals"`).
+  5. TASK-2.3 "Count items, not lines, in the cart badge" (`-p task-2 --ac "cartCount returns the sum of quantities"`).
+  6. TASK-3 "Add a discount code field" (`-l checkout -s "In Progress"`).
+  7. TASK-4 "Show a free shipping banner" (`-l cart -s Done`).
+- `git init -q -b main`, commit, `git init -q --bare remote.git`, `git remote add origin <remote.git>`, `git push -q -u origin main`. Workflow leads branch from `origin/main`, so the bare remote is required.
+
+#### Agent folder and environment
+
+`agent/settings.json`: `{ "defaultProvider": "claude-bridge", "defaultModel": "claude-sonnet-5-5", "defaultThinkingLevel": "low" }`. Task leads and the workflow thread have no role brief, so they run on this default model; briefed roles (the designer, the gate check) still run on their role model, Claude Opus (Spike O). This keeps the run cheap. No `auth.json` is written. The environment is built as now (`withoutGitEnv`, no `PI_*`, `CLAUDE_*` or `*_API_KEY`, no `ELECTRON_RUN_AS_NODE`, demo git identity), with `PI_APP_USER_DATA_DIR` set to the phase's profile folder.
+
+#### Launch
+
+A function `launch(profileDir)` does what the script does today: `_electron.launch(...)` with `--force-device-scale-factor=2`, the first real window, `window.piApp`, `setContentSize(1440, 900)`, `localStorage["pi-gui.sidebar-width"] = "400"` (was 340, so lead titles are readable), reload, and the `devicePixelRatio === 2` and `collectText` self-checks. It returns `{ app, page }`. Each phase launches its own profile and closes it with `app.close()` at its end, so the workflow phase's sidebar shows no thread from the task phase.
+
+#### Phase 1: one Spec task (profile `profile-task/`)
+
+1. Open Settings, MCP servers, and switch off `vercel`, `cloudflare` and `openrouter`, so no sign-in card blocks sending. No capture here.
+2. `task-kind.webp` as built, with the task prompt below.
+3. Drive the task as built: the first question card becomes `question-card.webp`, and each question is answered with its first button. When the design approval card appears: click the `Specs` tab, click "Expand all", require `Verified by` in the card text, capture `design-approval.webp`, and end the phase. Do not confirm: nothing past design is needed. Nudge an idle lead as built. Fail after 20 minutes.
+4. `app.close()`.
+
+Task prompt, unchanged:
 
 > formatPrice in src/price.js prints $12.5 instead of $12.50. Fix it so prices always show two decimals. Call the task "Price decimals". Keep the discussion to one question, asked with ask_user, then move on to design. Keep the change to one scenario with one test.
 
+#### Phase 2: one epic workflow (profile `profile-workflow/`)
+
+1. `mcp-servers.webp` as built (Settings, MCP servers, clip to the server rows), then switch off the three OAuth servers and go back to the app.
+2. `backlog.webp` as built (Backlog view, board layout).
+3. Click the sidebar's "New thread", pick `tidy-cart`, click "Local", fill the prompt below, click "Start thread".
+4. Wait at most 10 minutes for a `[data-question-card]` whose text contains "Run TASK-2 as a workflow?". Fail unless its text also contains "Concurrency: 2", "TASK-2.1", "TASK-2.2" and "TASK-2.3". Capture `workflow-plan.webp` (the card box, padded by 6 px). Click its "Confirm" button.
+5. Rename the workflow thread, because a profile without an `auth.json` has no title model and keeps "New thread" (`thread-auto-title` spec, Spike P): in the page, read `window.piApp.getState()` and call `window.piApp.renameSession({ workspaceId: state.selectedWorkspaceId, sessionId: state.selectedSessionId }, "Cart totals in cents")`. This is the app's own rename action. Fail unless the sidebar row that holds `.session-row__workflow` has the title "Cart totals in cents" within 10 s.
+6. Wait at most 3 minutes until `getByTestId("workflow-board")` holds exactly two `workflow-step` elements, the `workflow-row` elements containing "TASK-2.1" and "TASK-2.3" have `data-status="running"`, and the row containing "TASK-2.2" has `data-status="waiting"`. Fail when the board shows anything else. Wait 2 s and capture `workflow-board.webp`, clipped to the board's box with no padding. This must happen before any relayed card opens, because an open card shrinks the board to its summary line (Spike N).
+7. Wait at most 20 minutes until `getByTestId("workflow-summary")` contains "needs you" and the thread shows a `[data-question-card]` holding `[data-testid="question-card-subtask"]`. Fail on timeout.
+8. Expand the tree: up to 10 times, click the first button whose name starts with "Expand children of", waiting 800 ms after each, and stop when there is none. Move the mouse to (900, 450). Wait 1.5 s.
+9. Capture `workflow-leads.webp`: x from 0 to 400, y from 4 px above the top of the first `.session-row` to 12 px below the bottom of the last `.session-row`.
+10. Capture `hero.webp`: the full window.
+11. `app.close()`. Do not answer the relayed cards: nothing past design is needed.
+
+Workflow prompt:
+
+> Run backlog task TASK-2 as an epic workflow. Use the subtasks' backlog dependencies as the edges and concurrency 2. Propose the plan right away.
+
+#### Output
+
+After phase 2, all nine images must exist and have even sides (`webpSize`). The script copies them to `--out <dir>` (default `src/img/pi-gui/`), and when the output is `src/img/pi-gui/`, it first deletes every `.webp` there that is not one of the nine, so the folder holds exactly the new set.
+
 ### 8. What the run reaches
 
-The run goes from discuss to the start of build. The pr stage needs `gh pr create` against a GitHub repository; with a local bare remote, the lead stops at the PR gate (Spike D). A throwaway GitHub repository would show the user's GitHub account in the images and needs the user's approval to create, so it is out of scope. The page describes pr, review and monitor in the stage map in text only, and claims no screenshot for them.
+A single task stops at its design approval. The workflow stops when its first designs wait for approval. Nothing is built or merged: the pr stage and a workflow merge need `gh pr create` against a GitHub repository, and a throwaway GitHub repository would show the user's account and needs the user's approval to create. The page describes build, pr, review, monitor and workflow merges in text only.
 
 ### 9. Personal-text check
 
-`scripts/personal-text.mjs` exports:
+As built: `personalIdentity()`, `findPersonalText()`, and `collectText()`, which collects the whole window's text, form values, `placeholder`, `title`, `alt`, `aria-label` and `value` attributes and open shadow roots. The capture runs it before every screenshot. The test covers both functions.
 
-- `personalIdentity()`: returns `{ login: os.userInfo().username, home: os.homedir(), gitName, gitEmail }`, where the git values come from `git config --global user.name` and `user.email` and are `""` when unset.
-- `findPersonalText(text, identity)`: returns the list of identity values (non-empty ones only) that appear in `text`, ignoring letter case.
+### 10. Page test
 
-The capture stops with exit code 1 and writes nothing when `findPersonalText` returns anything. The test `test/pi-gui-capture.test.mjs` covers the function.
+`test/pi-gui-page.test.js [content|layout|images|home]` parses the built HTML with `parse5` 7.x, as built. The rework closes two classes of gap the reviewer found.
 
-### 10. Tests
+**Rendered content.** One predicate decides what renders, and both the element walk and the text walk use it, so hidden text inside a visible element no longer counts. `isRendered(node)` is false for comments, for the elements `script`, `style`, `template`, `noscript` and `textarea`, for any element with a `hidden` attribute, and for any element whose `style` attribute, lowercased and with all whitespace removed, contains `display:none` or `visibility:hidden`. `renderedElements(root)` walks `childNodes` depth first and skips every node that is not rendered, with its subtree. `textOf(node)` joins the `#text` values under `node` reached by the same walk, then trims. `template` content lives in `node.content` in parse5, so neither walk reaches it. A CSS rule in a stylesheet can also hide content. A parser cannot evaluate CSS, so the layout scenario instead forbids `display: none` and `visibility: hidden` in `pi-gui.css`.
 
-All tests are plain Node scripts that print a line per check and exit 1 on any failure, like the existing ones.
+**Absence checks read decoded values from the whole document.** `allElements(root)` walks every element, including `template` content (`node.content`) and non-rendered subtrees. `stylesheetPaths(html, pageUrl, readLocal)` returns the set of paths of every stylesheet a page references:
 
-- `test/pi-gui-page.test.js [content|layout|images|home]` builds the site once with `npx @11ty/eleventy`, then runs the named section, or all four when no argument is given. An unknown argument exits 1. It parses HTML with regular expressions, like `test/links.test.js`.
-  - `content`: see the scenario. The heading check looks for each text inside any `<h1>` to `<h3>` element.
-  - `layout`: see the scenario "Only the pi-gui page uses the pi-gui layout and stylesheet". It matches `<link ... href="/css/pi-gui.css"` and `<body ... data-layout="pi-gui"` with regular expressions.
-  - `images`: see the scenario. It reads sizes with `scripts/webp-size.js`.
-  - `home`: see the scenario. It reads the expected descriptions from `src/_data/i18n/{lang}.json`.
-- `test/pi-gui-images.test.js [dir]` checks a folder, by default `src/img/pi-gui/`: exactly the seven file names, each a WebP that `webpSize` reads, with even width and height and a width of at least 640.
-- `test/pi-gui-capture.test.mjs` tests `findPersonalText`.
-- `test/build.test.js` replaces the `hello-world` check with one check per `src/<lang>/articles/<slug>.md` (expecting `<lang>/articles/<slug>/index.html`) and adds `en/pi-gui/index.html`.
-- `package.json` `test`: `node test/build.test.js && node test/links.test.js && node test/pi-gui-page.test.js && node test/pi-gui-images.test.js && node test/pi-gui-capture.test.mjs`. A new script `capture:pi-gui`: `node scripts/capture-pi-gui.mjs`.
+- every `link` in `allElements` whose `rel`, lowercased and split on whitespace, includes `stylesheet`, with its decoded `href`;
+- every `@import` in the text of every `style` element in `allElements`;
+- for each of these whose resolved URL has the origin `https://kirsteins.me`, every `@import` in the file `readLocal(path)` returns, resolved against that stylesheet's URL, followed again and again with a visited set.
 
-The capture scenario's check runs a real model for a few minutes. It is not part of `npm test`.
+Each URL is resolved with `new URL(href, base)`. The path is `decodeURIComponent(url.pathname)`, so `&#47;css/style.css`, `/css/%73tyle.css`, `../../css/style.css`, `https://kirsteins.me/css/../css/style.css?v=2` and `/css/style.css` all give `/css/style.css`. `@import` URLs are found after removing CSS comments (`/\*[\s\S]*?\*/`), with the pattern `@import\s+(?:url\(\s*)?["']?([^"')\s;]+)`, ignoring letter case. The page URL of `_site/<dir>/index.html` is `https://kirsteins.me/<dir>/`. `readLocal(path)` returns the text of `_site<path>` when the file exists, else `null`.
+
+The other absence checks use the same document walk: no element in `allElements` of a home page has a `data-layout` attribute (parse5 lowercases attribute names), and for the em dash, the raw file and every text value and attribute value in the whole document (including `template` content) contain no U+2014.
+
+The `selfCheck()` runs on fixtures before any section and exits 1 on the first mismatch. It keeps the round 2 fixture and adds:
+
+- `<h3><span hidden>Maintain</span></h3><h3 style="Display : None">K</h3><h3 style="visibility:hidden">M</h3><h3>L<script>"x"</script><style>.x{}</style></h3>`: the rendered `h3` texts are exactly `["", "L"]`.
+- With page URL `https://kirsteins.me/en/pi-gui/`, each of these returns a set that contains `/css/style.css`: `<link rel="stylesheet" href="&#47;css/style.css">`; `<link rel="StyleSheet alternate" href="https://kirsteins.me/css/../css/style.css?v=2">`; `<link rel="stylesheet" href="../../css/style.css">`; `<style>/* x */ @import url( "/css/style.css" );</style>`; `<template><link rel="stylesheet" href="/css/style.css"></template>`; `<link rel="stylesheet" href="/css/%73tyle.css">`; and `<link rel="stylesheet" href="/css/a.css">` where `readLocal("/css/a.css")` returns `@import "style.css";`. The fixture `<link rel="stylesheet" href="/css/pi-gui.css">` with `readLocal` returning `""` gives exactly `{"/css/pi-gui.css"}`.
+- `<div><template><p data-layout="x"></p></template></div>` is found to have a `data-layout` attribute.
+- `<p title="&#8212;">x</p>` is found to contain U+2014.
+
+The sections follow the scenarios. `content` builds the outline from the rendered `h1`, `h2` and `h3` elements in document order and compares it with the expected lists. `images` walks the rendered elements in document order: `hero.webp` must come before the first `h2`, and each feature image must be the first `img` after its heading and before the next `h2` or `h3`.
+
+`test/pi-gui-images.test.js` and `scripts/capture-pi-gui.mjs` change their list of names to the nine images. The image test keeps its `dwebp` decode.
+
+`test/no-emdash.test.js` (new, CommonJS) covers the two repository-wide rules that `scripts/no-emdash.js` and `.prettierignore` were changed for:
+
+- It first writes `a \u2014 b` to a file in a folder from `fs.mkdtempSync(path.join(os.tmpdir(), "no-emdash-"))`, runs its own scan function on that folder, and exits 1 unless the scan reports that file. Then it deletes the folder.
+- It then scans `src`, `scripts`, `test` and `openspec` under the repository root. It exits 1 when one of them does not exist. It walks each folder recursively, skips files ending in `.png`, `.webp`, `.jpg`, `.jpeg`, `.gif` or `.ico` (letter case ignored), reads every other file as UTF-8, and reports `<path>:<line>` for each line that contains U+2014. It exits 1 when it reports anything.
+- The test file writes the character only as the escape `\u2014`, so it does not match itself.
+
+`package.json` `test` adds `&& node test/no-emdash.test.js` at the end. Prettier stays out of `npm test`; the scenario runs `npx prettier --check .` itself.
+
+Two more plain Node tests (CommonJS) cover the lifecycle setup files and the docs. Each takes an optional repository root as its first argument, defaulting to the folder above `test/`, so it can be run on a scratch copy. Each prints one line per check and exits 1 on any failure. Neither is added to `npm test`.
+
+- `test/agent-instructions.test.js`: `fs.lstatSync("CLAUDE.md").isSymbolicLink()` and `fs.readlinkSync` must give exactly `AGENTS.md`. `AGENTS.md` must exist and not be a link. The text from `<!-- lifecycle:start -->` up to `<!-- lifecycle:end -->` must exist (start before end), must have the line `## OpenSpec` (`/^## OpenSpec$/m`), and must contain `` `openspec/changes/` `` and `` `openspec/specs/` ``. A missing file is a failed check, not a crash.
+- `test/docs.test.js`: `section(text, heading)` returns the lines after the exact line `heading` up to the next line that starts with `## `, or `""` when the heading is missing. The `## pi-gui Page` section of `README.md` must contain `src/en/pi-gui/index.njk`, `src/_data/piGui.json`, `PI_GUI_DIR=`, `npm run capture:pi-gui`, `pnpm install --frozen-lockfile` and `dwebp`. `JSON.parse(package.json).scripts["capture:pi-gui"]` must be exactly `node scripts/capture-pi-gui.mjs`. The `## Invariants` section of `TESTLOG.md` must contain `/en/pi-gui/` and each of the nine image names.
+
+Spike S (2026-12-12): prototypes of both tests are in `/tmp/pigui-r3/ai/`. `agent-instructions.test.js` passed on the repository and exited 1 on each of seven scratch copies: `CLAUDE.md` a copy, a link to `README.md`, missing; `AGENTS.md` without the end marker, with `openspec/spec/` instead of `openspec/specs/`, with the section moved outside the markers, missing. `docs.test.js` exits 1 on the repository today (10 failed checks: the README and test log still describe seven images and no install step, which tasks 9.4 and 9.6 fix), passed on a scratch copy with the expected text, and exited 1 when one image name, the install step or the npm script was removed.
+
+### 11. Fork-only claims
+
+Every claim on the page was checked in the fork's specs and code, and checked absent from `upstream/main` with `git grep` (Spike K).
+
+- Added as lead feature 2: epic workflows (`epic-workflow` spec: plan card, runner, board, relayed questions and cards, standing merge approval, archive of finished leads, plan changes on a card) and turn slots (`turn-slots`: by default at most 5 agent turns at once).
+- Added to lead feature 1: contract amendments in review (`contract-amendments`), the monitor gate re-running checks on the final code (`review-gate`), and the backlog task closing on done (`backlog-task-close`).
+- Changed: "Try It" no longer asks for `openspec`, because the app bundles it and Backlog.md (`bundled-cli-tools`). The backlog section says that Start thread fills in a new thread, because it no longer sends anything (`backlog-viewer`). The merge text now separates single tasks (a merge card) from workflow leads (a standing approval). The roles text names the designer and gate on Claude Opus and the implementer on Claude Sonnet, and still makes no claim about the lead's model, which follows the thread's model (Spike O).
+- Dropped as screenshots: the build stage with its implementer (`workers.webp`), to keep the capture cheap.
+- Left out, fork-only but not part of the two lead features, or switched off by default: project script runs, the task summary card, Mermaid diagrams, sidebar quick answers and the base branch sync chip (both experimental and off by default), the load pause, and the many speed and robustness changes.
+- Still not claimed, because upstream has them: child threads, nested child rows, worktree threads, scheduled tasks and MCP settings.
 
 ## Page Copy
 
-Headings use Title Case. `NAME` means `{{ piGui.name }}`. Links are given in brackets.
+Headings use Title Case. `NAME` means `{{ piGui.name }}`. Links are in brackets. This copy replaces the whole page body.
 
-Front matter: `layout: layouts/pi-gui.njk`, `title: "NAME - An AI-Native SDLC, Enforced"`, `description: "NAME is a desktop app for the pi coding agent that runs every change through the stages, gates and roles of an AI-native SDLC."`
+Front matter: `layout: layouts/pi-gui.njk`, `title: "NAME - An AI-Native SDLC and Epic Workflows"`, `description: "NAME is a desktop app for the pi coding agent. It holds every task to an AI-native SDLC and runs whole epics as workflows."`
 
-### Hero
+### Hero (`section` with class `hero`)
 
 - Eyebrow: "A fork of pi-gui"
 - `h1`: NAME
-- Lead: "Coding agents that follow an AI-native SDLC, because the app enforces it."
-- Text: "NAME is a desktop app for the pi coding agent. It runs every change through stages, gates and roles. Agents do the work. You make the calls that need judgment."
+- Lead: "An AI-native SDLC, enforced by the app. Whole epics, run as one workflow."
+- Text: "NAME is a desktop app for the pi coding agent. It does two things that agents alone do not do. It holds each task to the stages and gates of an AI-native SDLC, and it runs a whole epic of tasks from one approval. Agents do the work. You make the calls that need judgment."
+- Two pillar links, in this order:
+  - [#sdlc] title "An AI-Native SDLC, Built In", text "Each task moves through stages and gates. Nothing is built before you approve its contract."
+  - [#workflows] title "Whole Epics, Run as Workflows", text "Approve a plan for a Backlog.md epic once. The app starts a lead for each subtask as soon as the subtasks it waits on are merged."
+  - Markup: `<a class="pillar" href="#sdlc"><strong>...</strong><span>...</span></a>`. The titles are not headings.
 - Buttons: "Get the Source" [repoUrl], "Read the Playbook" [playbook URL].
 - Image: `hero.webp`, eager.
 
@@ -197,74 +223,92 @@ Front matter: `layout: layouts/pi-gui.njk`, `title: "NAME - An AI-Native SDLC, E
 
 "Agents now write code faster than a team can plan, review, test and ship it. Anthropic's playbook [The AI-native SDLC](playbook URL) says the bottleneck moves to the stages around the build, so the controls have to keep pace with the agents while humans stay in the loop."
 
-"NAME builds those controls into the app. Each stage ends with an artifact in git. A gate checks it, and you approve what needs a person."
+"NAME answers with two features. The task lifecycle keeps the controls in step with the agents on every task. Epic workflows let one person run many such tasks at once and still see every decision that needs them."
 
-### h2 "Six Stages, Enforced"
+### h2 "An AI-Native SDLC, Built In" (`id="sdlc"`)
 
-Intro: "How the playbook's six stages map to what the app does."
+Intro: "In a project set up for the task lifecycle, every task you start in its own worktree moves through the stages discuss, design, build, pr, review, monitor and done. A task moves forward one stage at a time and cannot skip one. From design on, every step forward passes a gate, and you approve what needs a person. In a Spec task, the contract is an OpenSpec change committed next to the code, so the pull request carries the intent, the checks and the code together."
 
-- h3 "Plan": "Ideas wait in a Backlog.md backlog that you browse in the app. A task starts in a discuss stage, where the lead agent asks you questions as cards, so each decision is yours and on record."
-- h3 "Design": "A designer agent writes the contract: an OpenSpec change for a Spec task, or a plan for a Plan task. Every scenario names a command that checks it without a human. A gate validates the change, a second model checks that every check can fail, and you approve it."
-- h3 "Build": "An edit guard refuses code edits until you approve the design. Then an implementer agent on a cheaper model writes the code in the task's own git worktree, and commits and pushes after every scenario that passes."
-- h3 "Test": "Before the pull request is marked ready, the build gate runs every scenario's check again. It refuses while a check fails, while work exists only on your machine, or when the approved specs changed after approval."
-- h3 "Deploy": "A reviewer agent on a model from another vendor reviews the pull request, and review ends only when no blocking finding is open. A babysitter agent keeps the pull request green. When it is ready, the app asks you whether to merge; only you approve a merge. A push guard refuses pushes to a branch whose pull request is merged or closed."
-- h3 "Maintain": "In the monitor stage the lead checks the pull request again after each turn. When the task is done, its workers stop and it offers to archive itself. The approved change and its checks stay in the repository, next to the code. The app does not yet start work on its own from alerts or tickets."
-
-### h2 "What the Fork Adds"
-
-Each feature is an h3, one or two paragraphs, and its image.
-
-- h3 "Start Every Task as a Spec or a Plan" + `task-kind.webp`: "Start a thread in its own git worktree and choose its kind. A Spec task changes behaviour and gets an OpenSpec change with checked scenarios. A Plan task works like plan mode: you read and approve a plan before any code changes."
+- h3 "Start Every Task as a Spec or a Plan" + `task-kind.webp`: "In a project that uses the lifecycle, start a thread in its own git worktree and choose its kind. A Spec task changes behaviour and gets an OpenSpec change with checked scenarios. A Plan task works like plan mode: you read and approve a plan before any code changes."
 - h3 "Questions Arrive as Cards" + `question-card.webp`: "When an agent needs a decision, it asks with a card in the thread, not a modal. The card gives the context, the options and a recommendation. Click an option or type your own answer. The sidebar marks every thread that waits for you."
-- h3 "You Approve the Contract" + `design-approval.webp`: "Moving to build shows the design as a card, with tabs for the proposal, the specs and the design. Each scenario shows the command that verifies it. Nothing is built until you confirm."
-- h3 "Each Role Runs on Its Own Model" + `workers.webp`: "The lead talks to you and delegates. The designer writes the contract, the implementer builds on a cheaper model, and the reviewer runs on a model from another vendor. Each worker is a thread named by its role, and the sidebar shows the task's stage and each worker's model vendor."
-- h3 "The Backlog Lives in the App" + `backlog.webp`: "Browse a repository's Backlog.md tasks as a list or a board, open a task's details, and start the thread that works on it."
+- h3 "You Approve the Contract" + `design-approval.webp`: "Moving to build shows the design as a card, with a tab for the proposal and one for the specs, plus a tab for the design document when the change has one. Expand a scenario to see the command that verifies it. Nothing is built until you confirm. If the contract has to change during review, the lead asks again on a card that shows only what changed since your approval."
+
+### h2 "Whole Epics, Run as Workflows" (`id="workflows"`)
+
+Intro: "An epic is a Backlog.md parent task with subtasks. Ask a thread in the project to run it as a workflow, and that thread becomes the epic's workflow thread. From then on, plain code, not a model, decides when each subtask starts."
+
+- h3 "One Approval Starts the Epic" + `workflow-plan.webp`: "The agent proposes a plan: which subtask waits on which, and how many run at once. You see the plan on one card, and nothing starts until you confirm. Later changes to the plan wait for your approval on another card."
+- h3 "A Board Shows Every Subtask" + `workflow-board.webp`: "The workflow thread shows a board. Subtasks are grouped into steps by what they wait on, and each row says Running, Needs you, Waiting on, Ready - queued, Done or Failed. A summary counts what is done and how many slots are in use, and a banner lists every subtask that needs you. When several designs are ready, one button approves them all."
+- h3 "Each Subtask Gets Its Own Lead" + `workflow-leads.webp`: "When every subtask it waits on is merged, a subtask gets a normal task lead in a new worktree, branched from the newest commit of the base branch. Each lead runs the full lifecycle and sits under the workflow thread in the sidebar. The workflow agent answers the leads' questions, or asks you when it should not decide alone, and each answer shows in the workflow thread with who decided and why. Cards that need you, such as design approvals, show in the workflow thread with the subtask's name."
+
+  "A lead's pull request is merged on the standing approval you gave the plan, once it is ready, its checks pass and no blocking finding is open. Finished leads archive themselves with their workers. If a subtask ends without a merge, the workflow thread is told, and the subtasks that wait on it stay blocked until you approve a change to the plan. By default at most five agent turns run at once across the app: a turn that an agent or a workflow starts waits for a free slot and then starts on its own, and your own messages always start."
+
+### h2 "The Playbook, Stage by Stage"
+
+Intro: "How the playbook's six stages map to what the app does, for a single task and for a workflow."
+
+- h3 "Plan": "Ideas wait in a Backlog.md backlog that you browse in the app. A task starts in a discuss stage, where the lead agent asks you questions as cards, so each decision is yours and stays in the thread. An epic in the backlog becomes a workflow plan that you approve once."
+- h3 "Design": "A designer agent writes the contract: an OpenSpec change for a Spec task, or a plan for a Plan task. In a Spec change, every scenario names a command that checks it without a human. A script validates the change, a separate model call that sees only the change checks that every check can fail and needs no human, and then you approve it. A plan you read and approve in full."
+- h3 "Build": "An edit guard refuses code edits until you approve the design. Then an implementer agent on a cheaper model writes the code in the task's own git worktree. It is told to commit and push after every scenario that passes, and the gates refuse work that exists only on your machine. A workflow runs several leads at once, each in its own worktree."
+- h3 "Test": "In a Spec task, the build gate runs every scenario's check again before the pull request is marked ready, and the monitor gate checks them again on the final code. The gates refuse while a check fails, while work exists only on your machine, or when the approved specs changed after approval."
+- h3 "Deploy": "A reviewer agent reviews the pull request. With a ChatGPT sign-in it runs on an OpenAI model, so a second vendor checks the work; without one it falls back to Claude Opus. Review ends only when no blocking finding is open. A babysitter agent keeps the pull request green. For a single task, the app asks you whether to merge once the pull request is ready. In a workflow, your approval of the plan is the standing approval to merge each lead's ready, passing pull request. A push guard refuses pushes to a branch whose pull request is merged or closed."
+- h3 "Maintain": "In the monitor stage the lead checks the pull request again after each turn. When a task is merged, its workers stop and its backlog task is marked Done. A single task then offers to archive itself, and a workflow archives its finished leads on its own and starts the next subtasks with no person in the path. In a Spec task, the approved change and its checks stay in the repository, next to the code. The app does not yet start work on its own from alerts or tickets."
+
+### h2 "Also in the Fork"
+
+- h3 "Each Role Runs on Its Own Model" (no image): "The lead talks to you and delegates. The designer and the gate checks run on Claude Opus, the implementer builds on the cheaper Claude Sonnet, and the reviewer runs on an OpenAI model when you are signed in to ChatGPT, falling back to Claude Opus otherwise. Each worker is a thread named by its role, and the sidebar shows each worker's model vendor."
+- h3 "The Backlog Lives in the App" + `backlog.webp`: "Browse a repository's Backlog.md tasks as a list or a board, and open a task's details to see the threads that work on it. Start thread opens a new thread with the task already named in the message box."
 - h3 "MCP Servers Come Bundled" + `mcp-servers.webp`: "Vercel, Cloudflare, OpenRouter and Chrome DevTools are in every thread without an mcp.json. Sign in from Settings, and switch off any server you do not need."
 
 ### h2 "Built on pi-gui and pi"
 
-"NAME is a fork of [pi-gui](https://github.com/minghinmatthewlam/pi-gui) by Matthew Lam, the desktop app for the [pi](https://github.com/earendil-works/pi) coding agent. Threads, worktrees, the review tab, the terminal and the sessions come from pi-gui, and the agent runtime is pi. This fork adds the lifecycle on top."
+"NAME is a fork of [pi-gui](https://github.com/minghinmatthewlam/pi-gui) by Matthew Lam, the desktop app for the [pi](https://github.com/earendil-works/pi) coding agent. Threads, worktrees, the review tab, the terminal and the sessions come from pi-gui, and the agent runtime is pi. This fork adds the task lifecycle and epic workflows on top."
 
 ### h2 "Try It"
 
-"There is no packaged release yet. Build it from source on macOS. You need Node 22.19 or newer, pnpm, a signed-in Claude Code, and the openspec and gh command line tools."
+"There is no packaged release yet. Build it from source on macOS. You need Node 22.19 or newer, pnpm, a signed-in Claude Code, and the gh command line tool. The app brings its own openspec and Backlog.md. To have the reviewer run on an OpenAI model, also sign in to \"OpenAI (ChatGPT subscription)\" under Settings > Providers."
 
-Code block, built from the data file:
-
-```
-git clone -b {{ piGui.branch }} {{ piGui.cloneUrl }}
-cd pi-gui
-corepack enable
-pnpm install
-pnpm dev
-```
-
-Button "Get the Source" [repoUrl].
+Code block and button as built.
 
 ## Spikes
 
-All spikes ran in `/tmp/pigui-landing-spike/`, outside both worktrees, against the fork's existing build in `~/Projects/pi-gui/apps/desktop/out`. Screenshots and logs are kept in `/tmp/pigui-landing-spike/evidence/`.
+Spikes A to J ran on 2026-12-09 in `/tmp/pigui-landing-spike/`, which no longer exists. Their results still hold and are built into the current script:
 
-- **A. Sign-in.** `~/.pi/agent/auth.json` holds OAuth entries for `anthropic`, `openai-codex` and `openai` (keys listed, values not read). `claude auth status` reports `loggedIn: true`. A fresh agent folder with no `auth.json` worked for the whole run, because the lifecycle roles use `claude-bridge`. A fake `HOME` or `CLAUDE_CONFIG_DIR` loses the Claude Code login (`loggedIn: false`), so the capture keeps the real `HOME`.
-- **B. Launch on macOS at 2x.** Playwright `_electron.launch` of the fork's Electron with `--force-device-scale-factor=2` and a fresh `PI_APP_USER_DATA_DIR` started the app. `devicePixelRatio` was 2. A full-window screenshot was 2880 x 1798 pixels (the page viewport is 1440 x 899 CSS pixels). A clip of 236 x 300 CSS pixels gave 472 x 600 pixels. The page text held no login name.
-- **C. Inherited environment.** The first launch showed "The catalog may only be written by Electron's main process". The cause was `PI_GUI_PROCESS_ROLE=runtime` and other `PI_*` variables inherited from the live pi-gui session. Deleting every `PI_*` and `CLAUDE_*` variable fixed it. Decision 7 step 5 makes this permanent.
-- **D. Lifecycle run.** In a demo project with `openspec init` and the lifecycle block, a Worktree thread showed the Spec/Plan choice with Spec pressed. The real lead asked a question card 6 s after the start. After the first option was clicked, the design approval card ("Approve design: ...", tabs "Proposal" and "Specs (1 scenario)", buttons "Confirm" and "Cancel") came 35 s later. After "Confirm", the badge read "Build", an implementer committed and pushed to the bare remote, and the test passed, all within about 5 minutes. The lead then stopped at the PR gate because the remote is not on GitHub. Expanded, the lead row showed "Implementer: ..." and "Designer: ..." child rows, each with a model mark. No text in the window held the login name or plugin text from the user's Claude Code setup.
-- **E. Bundled MCP servers.** A fresh profile shows "3 MCP servers need attention" and a sign-in card in each new thread that blocks sending until the servers are signed in or skipped. Settings > MCP servers lists vercel, cloudflare, openrouter (Needs sign-in) and chrome-devtools (Connected), each marked "Bundled" with a switch. The settings page also prints the agent folder path, so the crop takes only the server rows.
-- **F. Backlog.** `backlog init tidy-cart --defaults --integration-mode none` and `backlog task create` worked with no prompts. The app then showed a Backlog item in the sidebar, and the board layout showed the To Do and In Progress columns.
-- **G. Sidebar width.** Setting `localStorage["pi-gui.sidebar-width"] = "340"` and reloading widened the sidebar from 236 to 340 CSS pixels.
-- **H. WebP.** `cwebp -q 88 -m 6 -metadata none` turned an 84 KB PNG into a 33 KB WebP with a `VP8 ` chunk, and reading bytes 26 to 29 gave 2880 x 1798.
-- **I. Fork facts.** `jkirsteins/pi-gui` is public, its work is on branch `jk`, and it has no releases. `https://github.com/jkirsteins/pi-gui/tree/jk` returns 200. `earendil-works/pi` and `minghinmatthewlam/pi-gui` exist.
-- **J. Site baseline.** `npm test` on this branch fails: `en/articles/hello-world/index.html` is missing, and `src/en/articles/` holds only `articles.json`.
+- **A.** `claude auth status` reports a login. A fresh agent folder with no `auth.json` works, because the roles use `claude-bridge`. A fake `HOME` or `CLAUDE_CONFIG_DIR` loses the login, so the capture keeps the real `HOME`.
+- **B.** Playwright `_electron.launch` with `--force-device-scale-factor=2` on macOS gives `devicePixelRatio` 2 and screenshots at exactly twice the CSS size. The upstream product-media script needs Linux and Xvfb.
+- **C.** Inherited `PI_*` variables from a live pi-gui session break the catalog; the capture deletes them.
+- **D-J.** The lifecycle states, the bundled MCP servers, the Backlog view, the sidebar width and the WebP output behave as the capture expects.
+
+New spikes ran on 2026-12-12 in `/tmp/pigui-r3/`, outside both worktrees, against the fork at `2719e4b1` after `pnpm install --frozen-lockfile` and `pnpm --dir apps/desktop run build` (both exit 0, tracked files unchanged):
+
+- **K. Fork-only check.** `git grep` over `apps`, `packages` and `plugins` found `propose_epic_plan`, `workflow-step`, `amend_contract`, "Waiting for a free slot", "Paused - high load", "Task summary", `mermaid`, "Run a script in", `bundled-tools`, `quickAnswer` and "Base branch sync" in the fork and in none of the files of `upstream/main`. `plugins/lifecycle/roles.json`, the bundled MCP server list and "no releases" are unchanged.
+- **L. Epic in Backlog.md.** `backlog task create ... -p task-2 --dep task-2.1 --ac ...` makes subtasks `TASK-2.1` to `TASK-2.3` with `parent_task_id` and `dependencies` and no prompt.
+- **M. Full dry run of the planned capture** (`/tmp/pigui-r3/spike.mjs`, one profile, all on the real model):
+  - The Spec task reached its design approval card 92 s after the start. The lead asked three questions as cards before it.
+  - Archiving the lead from the sidebar's `Archive <title>` button removed it and its designer from the open list.
+  - The workflow prompt gave the card "Run TASK-2 as a workflow?" 9 s after the start, with "Concurrency: 2", the rows TASK-2.1 "-", TASK-2.2 "TASK-2.1", TASK-2.3 "-", and the three titles.
+  - 5 s after "Confirm", the board read TASK-2.1 Running, TASK-2.3 Running, TASK-2.2 "Waiting on TASK-2.1", in two steps, with "2 of 2 slots in use".
+  - 46 s after the confirm, both leads had a design approval relayed to the workflow thread. The summary read "0 of 3 done | 2 needs you | 2 of 2 slots in use", and the card carried `question-card-subtask` "TASK-2.1 Store item prices as integer cents". The sidebar showed the workflow thread with its "Workflow" badge and both leads under it, each with a "Design" badge, its backlog ID and a model mark.
+  - The whole window text held neither the login name nor the home path.
+  - The run took 159 s in total.
+- **N. Board space.** The board is not sticky: it has `max-height: 45%` of the conversation and scrolls inside itself. While a relayed card is open, the board shows only its title and summary. The capture therefore takes `workflow-board.webp` right after the leads start, before any card.
+- **O. Models in use.** Session files of the run showed the task leads and the workflow thread on `claude-sonnet-5-5`, the default model in `settings.json`, and each designer on `claude-opus-5-5`. A lead has no brief, so the lifecycle does not set its model. The page makes no claim about the lead's model.
+- **P. Thread title.** The workflow thread kept "New thread". The `thread-auto-title` spec says an extension-provider thread falls back to a title model with credentials, and the private profile has none. Copying credentials into the run was rejected, so the capture renames the thread with the app's rename action.
+- **Q. Expanding the tree.** After a relaunch of the spike profile, clicking the first "Expand children of ..." button until none was left showed "Designer: ..." rows under each lead. Clicking a saved list of buttons failed, because each click re-renders the rows.
+- **R. Cost.** The run read the Claude plan's 7-day limit at 31% at the end of the task phase and at 31% at the end of the workflow phase. No 5-hour reading came back. Over both phases the 7 sessions used 12,688 output tokens, 112 uncached input tokens, 1,532,234 cache-read tokens and 192,840 cache-write tokens. The task phase and the workflow phase each used about half. One full capture is therefore expected to cost about 1% of the 7-day limit, and to take 3 to 5 minutes of model time on top of the install and build.
 
 ## Risks / Trade-offs
 
-- [The fork's UI changes and a selector breaks] -> The capture fails loudly at the step that broke; the selectors are listed in Decision 7 and come from the fork's own tests.
-- [A model run varies: more questions, a slower designer] -> The drive loop answers every question with the recommended option, nudges an idle lead, and allows 30 minutes. A failed run writes no files.
-- [The capture check costs Claude plan usage and takes minutes] -> It is not in `npm test`. Only the gate runs it.
-- [Claude Code's user settings (plugins, hooks) still load in the bridge] -> They cannot be turned off without a second login (Spike A). The personal-text check guards the images, and Spike D showed no leak.
-- [The run leaves Claude Code session files for the temporary paths in `~/.claude/projects/`] -> They hold only the demo run. The script does not delete files in the user's home folder.
-- [The page goes live on merge] -> The user merges only after the rename, per the task brief.
+- [The fork's UI changes and a selector breaks] -> The capture fails loudly at the step that broke. The selectors come from the fork's own tests and the spikes.
+- [The model picks other edges or concurrency for the epic] -> The capture checks the plan card and the board and fails when they differ, so the alt text stays true. Rerun the capture.
+- [A model run varies: more questions, slower leads] -> Questions are answered with the recommended option, an idle lead is nudged, and each wait has a time limit. A failed run writes no files.
+- [The capture check costs Claude plan usage] -> About 1% of the 7-day limit per run (Spike R). It is not in `npm test`; only the gate runs it.
+- [`pnpm install --frozen-lockfile` changes the user's `node_modules` in the fork checkout] -> It installs exactly the committed lockfile, which a build needs anyway. Tracked files do not change. The packaged app the user runs day to day is not touched.
+- [Claude Code's user settings still load in the bridge] -> They cannot be turned off without a second login (Spike A). The personal-text check guards every image.
+- [The run leaves Claude Code session files for the temporary paths in `~/.claude/projects/`] -> They hold only the demo run.
+- [CSS rules in `pi-gui.css` could hide a heading that the parser counts] -> The layout scenario forbids `display: none` and `visibility: hidden` in that file. Other tricks (zero size, off-screen positioning) are not checked; they would also need a reviewer to miss them in a small stylesheet.
+- [The page goes live on merge] -> The user merges only after the rename.
 
 ## Open Questions
 
-- The Latvian and French home page descriptions in Decision 5 are first drafts. The user can reword them without changing anything else.
+- The Latvian and French home page descriptions in Decision 5 are drafts. The user can reword them without changing anything else.

@@ -53,12 +53,25 @@ const readRaw = (file) => {
   return fs.existsSync(p) ? fs.readFileSync(p, "utf8") : null;
 };
 
+const NOT_RENDERED = new Set(["script", "style", "template", "noscript", "textarea"]);
+
+const attrOf = (el, name) => el.attrs.find((a) => a.name === name)?.value ?? null;
+
+function isRendered(node) {
+  if (node.nodeName === "#comment") return false;
+  if (!node.tagName) return true;
+  if (NOT_RENDERED.has(node.tagName)) return false;
+  if (node.attrs.some((a) => a.name === "hidden")) return false;
+  const style = (attrOf(node, "style") || "").toLowerCase().replace(/\s+/g, "");
+  if (style.includes("display:none") || style.includes("visibility:hidden")) return false;
+  return true;
+}
+
 function renderedElements(root) {
   const out = [];
   const walk = (node) => {
     for (const child of node.childNodes || []) {
-      if (child.nodeName === "#comment") continue;
-      if (child.attrs && child.attrs.some((a) => a.name === "hidden")) continue;
+      if (!isRendered(child)) continue;
       if (child.tagName) out.push(child);
       walk(child);
     }
@@ -71,6 +84,7 @@ function textOf(node) {
   const parts = [];
   const walk = (n) => {
     for (const child of n.childNodes || []) {
+      if (!isRendered(child)) continue;
       if (child.nodeName === "#text") parts.push(child.value);
       else walk(child);
     }
@@ -79,7 +93,97 @@ function textOf(node) {
   return parts.join("").trim();
 }
 
-const attrOf = (el, name) => el.attrs.find((a) => a.name === name)?.value ?? null;
+// Every element, including template content and subtrees that do not render.
+function allElements(root) {
+  const out = [];
+  const walk = (node) => {
+    const kids = [...(node.childNodes || []), ...(node.content ? [node.content] : [])];
+    for (const child of kids) {
+      if (child.tagName) out.push(child);
+      walk(child);
+    }
+  };
+  walk(root);
+  return out;
+}
+
+// Every text value and attribute value in the whole document.
+function allValues(root) {
+  const out = [];
+  const walk = (node) => {
+    if (node.nodeName === "#text" || node.nodeName === "#comment")
+      out.push(node.value || node.data || "");
+    for (const a of node.attrs || []) out.push(a.value);
+    for (const child of node.childNodes || []) walk(child);
+    if (node.content) walk(node.content);
+  };
+  walk(root);
+  return out;
+}
+
+const ORIGIN = "https://kirsteins.me";
+const IMPORT_RE = /@import\s+(?:url\(\s*)?["']?([^"')\s;]+)/gi;
+
+function cssImports(css) {
+  return [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(IMPORT_RE)].map((m) => m[1]);
+}
+
+function stylesheetPaths(html, pageUrl, readLocal) {
+  const doc = parse(html);
+  const found = new Set();
+  const queue = [];
+  const add = (href, base) => {
+    let url;
+    try {
+      url = new URL(href, base);
+    } catch {
+      return;
+    }
+    let p;
+    try {
+      p = decodeURIComponent(url.pathname);
+    } catch {
+      p = url.pathname;
+    }
+    found.add(p);
+    if (url.origin === ORIGIN) queue.push({ key: `${url.origin}${p}`, path: p, url: url.href });
+  };
+  for (const el of allElements(doc)) {
+    if (el.tagName === "link") {
+      const rel = (attrOf(el, "rel") || "").toLowerCase().split(/\s+/);
+      const href = attrOf(el, "href");
+      if (rel.includes("stylesheet") && href !== null) add(href, pageUrl);
+    } else if (el.tagName === "style") {
+      const css = el.childNodes.map((c) => c.value || "").join("");
+      for (const href of cssImports(css)) add(href, pageUrl);
+    }
+  }
+  const visited = new Set();
+  for (let i = 0; i < queue.length; i++) {
+    const { key, path: p, url } = queue[i];
+    if (visited.has(key)) continue;
+    visited.add(key);
+    const css = readLocal(p);
+    if (css === null || css === undefined) continue;
+    for (const href of cssImports(css)) add(href, url);
+  }
+  return found;
+}
+
+const pageUrlOf = (file) => `${ORIGIN}/${path.posix.dirname(file)}/`;
+
+const readLocalSite = (p) => {
+  const file = path.join(siteDir, p);
+  return fs.existsSync(file) && fs.statSync(file).isFile() ? fs.readFileSync(file, "utf8") : null;
+};
+
+const sheetPath = (href, base) => {
+  try {
+    return decodeURIComponent(new URL(href, base).pathname);
+  } catch {
+    return null;
+  }
+};
 
 function readDom(file) {
   const raw = readRaw(file);
@@ -89,19 +193,57 @@ function readDom(file) {
 const byTag = (els, ...names) => els.filter((el) => names.includes(el.tagName));
 
 function selfCheck() {
+  const fail = (what) => {
+    console.log(`  ✗ self-check: ${what}`);
+    process.exit(1);
+  };
   const fixture =
     '<!-- <h3>A</h3> --><template><template></template><h3>B</h3></template><textarea><h3>C</h3></textarea><p title="<h3>D</h3>"></p><div hidden><h3>E</h3></div><noscript><h3>F</h3></noscript><script>"<h3>G</h3>"</script><h3>Plan &amp; Build</h3><!-- <link rel="stylesheet" href="/css/pi-gui.css"> --><template><img src="/img/pi-gui/workers.webp" alt="x"></template><ul><!-- <li><a href="/en/pi-gui/">pi-gui</a> - x</li> --></ul>';
   const els = renderedElements(parse(fixture));
-  const problems = [];
   const heads = byTag(els, "h1", "h2", "h3").map(textOf);
-  if (JSON.stringify(heads) !== JSON.stringify(["Plan & Build"])) problems.push("headings");
-  if (byTag(els, "link").length) problems.push("link elements");
-  if (byTag(els, "img").length) problems.push("img elements");
-  if (byTag(els, "li").length) problems.push("li elements");
-  if (problems.length) {
-    console.log(`  ✗ self-check: rendered elements wrong: ${problems.join(", ")}`);
-    process.exit(1);
+  if (JSON.stringify(heads) !== JSON.stringify(["Plan & Build"])) fail("round 2 headings");
+  if (byTag(els, "link").length) fail("link elements");
+  if (byTag(els, "img").length) fail("img elements");
+  if (byTag(els, "li").length) fail("li elements");
+
+  const hiddenText =
+    '<h3><span hidden>Maintain</span></h3><h3 style="Display : None">K</h3><h3 style="visibility:hidden">M</h3><h3>L<script>"x"</script><style>.x{}</style></h3>';
+  const h3s = byTag(renderedElements(parse(hiddenText)), "h3").map(textOf);
+  if (JSON.stringify(h3s) !== JSON.stringify(["", "L"]))
+    fail(`hidden text in h3 (${JSON.stringify(h3s)})`);
+
+  const page = "https://kirsteins.me/en/pi-gui/";
+  const none = () => null;
+  const sheets = [
+    ['<link rel="stylesheet" href="&#47;css/style.css">', none],
+    [
+      '<link rel="StyleSheet alternate" href="https://kirsteins.me/css/../css/style.css?v=2">',
+      none,
+    ],
+    ['<link rel="stylesheet" href="../../css/style.css">', none],
+    ['<style>/* x */ @import url( "/css/style.css" );</style>', none],
+    ['<template><link rel="stylesheet" href="/css/style.css"></template>', none],
+    ['<link rel="stylesheet" href="/css/%73tyle.css">', none],
+    [
+      '<link rel="stylesheet" href="/css/a.css">',
+      (p) => (p === "/css/a.css" ? '@import "style.css";' : null),
+    ],
+  ];
+  for (const [html, readLocal] of sheets) {
+    if (!stylesheetPaths(html, page, readLocal).has("/css/style.css"))
+      fail(`stylesheet not found in ${html}`);
   }
+  const only = [
+    ...stylesheetPaths('<link rel="stylesheet" href="/css/pi-gui.css">', page, () => ""),
+  ];
+  if (JSON.stringify(only) !== JSON.stringify(["/css/pi-gui.css"])) fail("plain pi-gui.css link");
+
+  const layoutDoc = parse('<div><template><p data-layout="x"></p></template></div>');
+  if (!allElements(layoutDoc).some((el) => attrOf(el, "data-layout") !== null))
+    fail("data-layout in template");
+
+  if (!allValues(parse('<p title="&#8212;">x</p>')).some((v) => v.includes("\u2014")))
+    fail("encoded em dash");
 }
 
 selfCheck();
@@ -129,36 +271,58 @@ function content() {
   ]) {
     check(hrefs.includes(url), `links to ${url}`);
   }
-  check(!readRaw("en/pi-gui/index.html").includes("\u2014"), "contains no U+2014 character");
+  const raw = readRaw("en/pi-gui/index.html");
+  check(!raw.includes("\u2014"), "file contains no U+2014 character");
+  check(
+    !allValues(parse(raw)).some((v) => v.includes("\u2014")),
+    "no decoded text or attribute value contains U+2014",
+  );
 }
 
 function layout() {
   console.log("layout:");
   const css = readRaw("css/pi-gui.css");
   check(css !== null && css.trim().length > 0, "_site/css/pi-gui.css exists and is not empty");
-  const hasStylesheet = (els, href) =>
-    byTag(els, "link").some((l) => attrOf(l, "rel") === "stylesheet" && attrOf(l, "href") === href);
-  const hasLayoutAttr = (els) =>
-    byTag(els, "body").some((b) => attrOf(b, "data-layout") === "pi-gui");
+  const flatCss = (css || "").toLowerCase().replace(/\s+/g, "");
+  check(
+    !flatCss.includes("display:none") && !flatCss.includes("visibility:hidden"),
+    "pi-gui.css has no display:none or visibility:hidden",
+  );
+  const hasRenderedSheet = (els, file, wanted) =>
+    byTag(els, "link").some(
+      (l) =>
+        (attrOf(l, "rel") || "").toLowerCase().split(/\s+/).includes("stylesheet") &&
+        attrOf(l, "href") !== null &&
+        sheetPath(attrOf(l, "href"), pageUrlOf(file)) === wanted,
+    );
+  const sheetsOf = (file) => stylesheetPaths(readRaw(file), pageUrlOf(file), readLocalSite);
 
-  const page = readDom("en/pi-gui/index.html");
+  const pageFile = "en/pi-gui/index.html";
+  const page = readDom(pageFile);
   check(page !== null, "_site/en/pi-gui/index.html exists");
   if (page !== null) {
-    check(hasLayoutAttr(page), 'pi-gui page body has data-layout="pi-gui"');
-    check(hasStylesheet(page, "/css/pi-gui.css"), "pi-gui page links /css/pi-gui.css");
     check(
-      !readRaw("en/pi-gui/index.html").includes("/css/style.css"),
-      "pi-gui page does not link /css/style.css",
+      byTag(page, "body").some((b) => attrOf(b, "data-layout") === "pi-gui"),
+      'pi-gui page body has data-layout="pi-gui"',
+    );
+    check(hasRenderedSheet(page, pageFile, "/css/pi-gui.css"), "pi-gui page links /css/pi-gui.css");
+    const sheets = sheetsOf(pageFile);
+    check(
+      !sheets.has("/css/style.css"),
+      `pi-gui page references no /css/style.css (found: ${[...sheets].join(", ")})`,
     );
   }
   for (const lang of ["en", "lv", "fr"]) {
-    const els = readDom(`${lang}/index.html`);
-    check(els !== null, `_site/${lang}/index.html exists`);
+    const file = `${lang}/index.html`;
+    const els = readDom(file);
+    check(els !== null, `_site/${file} exists`);
     if (els === null) continue;
-    check(hasStylesheet(els, "/css/style.css"), `${lang} home links /css/style.css`);
-    const rawHome = readRaw(`${lang}/index.html`);
-    check(!rawHome.includes("/css/pi-gui.css"), `${lang} home does not link /css/pi-gui.css`);
-    check(!rawHome.includes("data-layout"), `${lang} home has no data-layout`);
+    check(hasRenderedSheet(els, file, "/css/style.css"), `${lang} home links /css/style.css`);
+    check(!sheetsOf(file).has("/css/pi-gui.css"), `${lang} home references no /css/pi-gui.css`);
+    check(
+      !allElements(parse(readRaw(file))).some((el) => attrOf(el, "data-layout") !== null),
+      `${lang} home has no data-layout attribute anywhere`,
+    );
   }
 }
 
